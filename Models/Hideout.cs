@@ -1,7 +1,6 @@
-﻿using SPTarkov.Server.Core.Models.Eft.Hideout;
-using SPTarkov.Server.Core.Models.Enums.Hideout;
+﻿using SPTarkov.Server.Core.Models.Enums.Hideout;
 
-namespace _progressionTracker.Models;
+namespace ProgressionTracker.Models;
 
 public class ProfileHideoutProgress
 {

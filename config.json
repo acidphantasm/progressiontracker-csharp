@@ -2,7 +2,7 @@
   "configAppSettings": {
     "disableAnimations": false,
     "allowUpdateChecks": false,
-    "updateTimer": 600,
+    "updateTimer": 1800,
     "logUpdatesInConsole": true
   }
 }

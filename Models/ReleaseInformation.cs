@@ -1,6 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 
-namespace _progressionTracker.Models;
+namespace ProgressionTracker.Models;
 
 public class ReleaseInformation
 {

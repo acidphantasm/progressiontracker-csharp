@@ -1,19 +1,11 @@
 ﻿@page "/progressiontracker/collector"
 @layout MainLayout
 
-@using _progressionTracker.Web.Shared
-@using SPTarkov.Server.Core.Utils
-@using _progressionTracker
-@using _progressionTracker.Models
-@using SPTarkov.Server.Core.Helpers
-@using SPTarkov.Server.Core.Models.Eft.Common.Tables
-@using SPTarkov.Server.Core.Services
+@using ProgressionTracker.Models
+@using ProgressionTracker.Web.Shared
 @using Color = MudBlazor.Color
 
-@inject ProgressionTracker ProgressionTracker;
-@inject DatabaseService DatabaseService;
-@inject LocaleService LocaleService;
-@inject ProfileHelper ProfileHelper;
+@inject ProgressionTrackerOnLoad ProgressionTrackerOnLoad;
 
 <MudMainContent Style="height: 100vh">
     <MudContainer>
@@ -21,12 +13,12 @@
         <MudPaper Class="pa-3" Style="background-color: #2A0D12;">
             <MudStack AlignItems="AlignItems.Center">
                 <MudText Typo="Typo.h2">Collector</MudText>
-                <MudText Typo="Typo.caption">@($"Quests Last Updated: {FormatShort(ProgressionTracker.LastUpdateCheckCollectorQuests)} ago")</MudText>
-                <MudText Typo="Typo.caption">@($"Items Last Updated: {FormatShort(ProgressionTracker.LastUpdateCheck)} ago")</MudText>
+                <MudText Typo="Typo.caption">@($"Quests Last Updated: {FormatShort(ProgressionTrackerOnLoad.LastUpdateCheckCollectorQuests)} ago")</MudText>
+                <MudText Typo="Typo.caption">@($"Items Last Updated: {FormatShort(ProgressionTrackerOnLoad.LastUpdateCheck)} ago")</MudText>
             </MudStack>
         </MudPaper>
 
-        @foreach (var (currentProfileId, currentProfileName) in ProgressionTracker.ProfilesIdToName.Where(kvp => string.IsNullOrWhiteSpace(localSearchText) || kvp.Value.Contains(localSearchText, StringComparison.OrdinalIgnoreCase)))
+        @foreach (var (currentProfileId, currentProfileName) in ProgressionTrackerOnLoad.ProfilesIdToName.Where(kvp => string.IsNullOrWhiteSpace(localSearchText) || kvp.Value.Contains(localSearchText, StringComparison.OrdinalIgnoreCase)))
         {
             var currentQuestCompleted = GetCompletedQuestCount(currentProfileId);
             var currentQuestInProgress = GetInProgressQuestCount(currentProfileId);
@@ -143,9 +135,9 @@
                     </div>
 
                     <MudGrid Justify="Justify.FlexStart">
-                        @foreach (var (itemId, obtained) in ProgressionTracker.ProfileCollectorItemsCollected[currentProfileId])
+                        @foreach (var (itemId, obtained) in ProgressionTrackerOnLoad.ProfileCollectorItemsCollected[currentProfileId])
                         {
-                            if (!ProgressionTracker.RequiredCollectorItems.TryGetValue(itemId, out var itemName)) itemName = "??";
+                            if (!ProgressionTrackerOnLoad.RequiredCollectorItems.TryGetValue(itemId, out var itemName)) itemName = "??";
                             <MudItem xs="1">
                                 <MudPaper Class="d-flex flex-column align-center justify-center p-1" Elevation="0">
                                     <img src="@GetItemImageUrl(itemId)"
@@ -204,7 +196,7 @@
         _refreshTimer.Start();
         
         localSearchText = MainLayout.ProfileSearch;
-        ProgressionTracker.OnProgressionUpdated += RefreshUi;
+        ProgressionTrackerOnLoad.OnProgressionUpdated += RefreshUi;
         MainLayout.OnSearchChanged += HandleSearchChanged;
     }
     
@@ -221,12 +213,12 @@
     
     private double GetCollectorQuestMaxCount()
     {
-        return ProgressionTracker.RequiredCollectorQuests.Count;
+        return ProgressionTrackerOnLoad.RequiredCollectorQuests.Count;
     }
 
     private double GetCompletedQuestCount(string profileId)
     {
-        if (!ProgressionTracker.ProfileCollectorQuestsCompletedStatus.TryGetValue(profileId, out var questsDictionary))
+        if (!ProgressionTrackerOnLoad.ProfileCollectorQuestsCompletedStatus.TryGetValue(profileId, out var questsDictionary))
         {
             return 0;
         }
@@ -245,7 +237,7 @@
 
     private double GetInProgressQuestCount(string profileId)
     {
-        if (!ProgressionTracker.ProfileCollectorQuestsInProgressStatus.TryGetValue(profileId, out var questsDictionary))
+        if (!ProgressionTrackerOnLoad.ProfileCollectorQuestsInProgressStatus.TryGetValue(profileId, out var questsDictionary))
         {
             return 0;
         }
@@ -266,10 +258,10 @@
     {
         var result = new List<QuestDisplayInfo>();
 
-        if (!ProgressionTracker.ProfileCollectorQuestsInProgressStatus.TryGetValue(profileId, out var questsDictionary))
+        if (!ProgressionTrackerOnLoad.ProfileCollectorQuestsInProgressStatus.TryGetValue(profileId, out var questsDictionary))
             return result;
 
-        if (!ProgressionTracker.CollectorInProgressDisplay.TryGetValue(profileId, out var questDisplayInfo))
+        if (!ProgressionTrackerOnLoad.CollectorInProgressDisplay.TryGetValue(profileId, out var questDisplayInfo))
             return result;
 
         return questDisplayInfo;
@@ -277,12 +269,12 @@
     
     private double GetCollectorItemMaxCount()
     {
-        return ProgressionTracker.RequiredCollectorItems.Count;
+        return ProgressionTrackerOnLoad.RequiredCollectorItems.Count;
     }
 
     private double GetCompletedItemCount(string profileId)
     {
-        if (!ProgressionTracker.ProfileCollectorItemsCollected.TryGetValue(profileId, out var itemDictionary))
+        if (!ProgressionTrackerOnLoad.ProfileCollectorItemsCollected.TryGetValue(profileId, out var itemDictionary))
         {
             return 0;
         }

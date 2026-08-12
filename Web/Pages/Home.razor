@@ -1,9 +1,9 @@
 ﻿@page "/progressiontracker"
 @layout MainLayout
 
-@using _progressionTracker.Globals
-@using _progressionTracker.Models
-@using _progressionTracker.Web.Shared
+@using ProgressionTracker.Globals
+@using ProgressionTracker.Models
+@using ProgressionTracker.Web.Shared
 @using SPTarkov.Server.Core.Utils
 @using Range = SemanticVersioning.Range;
 @using Version = SemanticVersioning.Version;
@@ -160,7 +160,7 @@
     
     private async Task LoadReleaseNotes()
     {
-        var path = Path.Combine(ModConfig._modPath, "wwwroot/files/ReleaseNotes.json");
+        var path = Path.Combine(ModConfig.ModPath, "wwwroot/files/ReleaseNotes.json");
         var text = await FileUtil.ReadFileAsync(path);
         _releaseNotes = JsonUtil.Deserialize<List<ReleaseNote>>(text)!;
     }

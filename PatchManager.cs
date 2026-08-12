@@ -1,16 +1,18 @@
-﻿using _progressionTracker.Patches;
+﻿namespace ProgressionTracker;
+
 using SPTarkov.DI.Annotations;
+using SPTarkov.Reflection.Patching;
 using SPTarkov.Server.Core.DI;
 
-namespace _progressionTracker;
-
-[Injectable(TypePriority = OnLoadOrder.PreSptModLoader)]
-public class PatchManager : IOnLoad
+[Injectable(TypePriority = OnLoadOrder.Preload + 1)]
+public class PatchManager(IEnumerable<IRuntimePatch> patches) : IOnLoad
 {
-    public Task OnLoad()
+    public Task OnLoadAsync(CancellationToken token)
     {
-        new AcceptQuestPatch().Enable();
-        new CompleteQuestPatch().Enable();
+        foreach (var patch in patches)
+        {
+            patch.Enable();
+        }
 
         return Task.CompletedTask;
     }

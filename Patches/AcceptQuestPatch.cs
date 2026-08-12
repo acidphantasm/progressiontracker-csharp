@@ -1,33 +1,37 @@
 ﻿using System.Reflection;
 using SPTarkov.Reflection.Patching;
 using SPTarkov.Server.Core.Controllers;
-using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Quests;
 
-namespace _progressionTracker.Patches;
+namespace ProgressionTracker.Patches;
 
+using HarmonyLib;
 
 public class AcceptQuestPatch : AbstractPatch
 {
+    private static ProgressionTrackerOnLoad _progressionTracker = null!;
+    
+    public AcceptQuestPatch(ProgressionTrackerOnLoad progressionTracker)
+    {
+        _progressionTracker = progressionTracker;
+    }
+    
     protected override MethodBase GetTargetMethod()
     {
-        return typeof(QuestController).GetMethod(nameof(QuestController.AcceptQuest));
+        return AccessTools.Method(typeof(QuestController), (nameof(QuestController.AcceptQuest)));
     }
     
     [PatchPostfix]
     public static void Postfix(PmcData pmcData, AcceptQuestRequestData acceptedQuest, MongoId sessionID)
     {
-        var progressionTracker = ServiceLocator.ServiceProvider.GetService<ProgressionTracker>();
-        
         var profileId = sessionID;
         var questId = acceptedQuest.QuestId;
 
-        if (progressionTracker.RequiredCollectorQuests.ContainsKey(questId))
+        if (_progressionTracker.RequiredCollectorQuests.ContainsKey(questId))
         {
-            Console.WriteLine("Quest is valid, Updating");
-            progressionTracker.UpdateQuestStatus(profileId, questId, true, false);
+            _progressionTracker.UpdateQuestStatus(profileId, questId, true, false);
         }
     }
 }

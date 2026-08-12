@@ -1,4 +1,4 @@
-﻿namespace _progressionTracker.Models;
+﻿namespace ProgressionTracker.Models;
 
 public class ReleaseNote
 {

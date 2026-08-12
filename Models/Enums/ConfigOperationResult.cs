@@ -1,4 +1,4 @@
-﻿namespace _progressionTracker.Models.Enums;
+﻿namespace ProgressionTracker.Models.Enums;
 
 public enum ConfigOperationResult
 {

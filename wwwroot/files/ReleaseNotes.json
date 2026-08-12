@@ -1,8 +1,19 @@
 ﻿[
   {
+    "Version": "1.1.0",
+    "ReleaseDate": "August 10, 2026",
+    "IsLatest": true,
+    "NewFeatures": [
+      "4.1 Update"
+    ],
+    "Changes": [],
+    "BugFixes": [],
+    "KnownIssues": []
+  },
+  {
     "Version": "1.0.3",
     "ReleaseDate": "January 3, 2026",
-    "IsLatest": true,
+    "IsLatest": false,
     "NewFeatures": [
       "Added configurable update timer & toggle to log updates to console"
     ],
