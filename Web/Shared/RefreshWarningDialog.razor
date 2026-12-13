@@ -1,26 +1,27 @@
-﻿<MudDialog>
+<MudDialog Class="pt-dialog">
     <DialogContent>
-        <MudText>@ContentText</MudText>
-        @if (ChangeList != null)
+        <p style="color:var(--pt-muted);font-size:13px;line-height:1.8">@(ContentText ?? "Reloading replaces your current draft with the settings saved on the server.")</p>
+        @if (ChangeList?.Count > 0)
         {
-            <MudText> Changes:</MudText>
-            <MudSpacer/>
-            foreach (var item in ChangeList)
-            {
-                <MudText>@item</MudText>
-            }            
+            <ul class="pt-pending-list">
+                @foreach (var change in ChangeList)
+                {
+                    <li>@change</li>
+                }
+            </ul>
         }
     </DialogContent>
     <DialogActions>
-        @if (showCancel) 
+        @if (ShowCancel)
         {
-            <MudButton OnClick="Cancel">Cancel</MudButton>
+            <MudButton OnClick="Cancel">Keep editing</MudButton>
         }
-        <MudButton Color="@Color" Variant="Variant.Filled" OnClick="Submit">@ButtonText</MudButton>
+        <MudButton OnClick="Submit" Variant="Variant.Filled" Color="Color.Primary">@ButtonText</MudButton>
     </DialogActions>
 </MudDialog>
 
-@code {
+@code
+{
     [CascadingParameter]
     private IMudDialogInstance? MudDialog { get; set; }
 
@@ -34,18 +35,18 @@
     public string? ButtonText { get; set; }
 
     [Parameter]
-    public bool showCancel { get; set; } = true;
+    public bool ShowCancel { get; set; } = true;
 
     [Parameter]
     public Color Color { get; set; }
 
     private void Submit()
     {
-        if (MudDialog != null) MudDialog.Close(DialogResult.Ok(true));
+        MudDialog?.Close(DialogResult.Ok(true));
     }
 
     private void Cancel()
     {
-        if (MudDialog != null) MudDialog.Cancel();
+        MudDialog?.Cancel();
     }
 }

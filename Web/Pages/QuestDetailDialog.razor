@@ -1,0 +1,33 @@
+<MudDialog Class="pt-quest-dialog pt-dialog">
+    <DialogContent>
+        <QuestInspector Detail="QuestDetail" QuestStatus="QuestStatus" Conditions="Conditions" OnNavigate="NavigateTo"/>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code
+{
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public QuestDetailInfo QuestDetail { get; set; } = new();
+
+    [Parameter]
+    public QuestMapStatus QuestStatus { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<QuestConditionDisplay> Conditions { get; set; } = [];
+
+    private void NavigateTo(string id)
+    {
+        MudDialog.Close(DialogResult.Ok(id));
+    }
+
+    private void Close()
+    {
+        MudDialog.Close();
+    }
+}

@@ -1,4 +1,4 @@
-﻿namespace ProgressionTracker;
+namespace ProgressionTracker;
 
 using SPTarkov.DI.Annotations;
 using SPTarkov.Reflection.Patching;

@@ -1,0 +1,51 @@
+<div class="pt-stat">
+    <div class="pt-stat-top">
+        <span>@Label</span>
+        <MudIcon Icon="@Icon"/>
+    </div>
+    <div class="pt-stat-value">
+        @Value
+        @if (!string.IsNullOrEmpty(Of))
+        {
+            <small>/ @Of</small>
+        }
+    </div>
+    <div class="pt-stat-foot">
+        <span>@Detail</span>
+        @if (Total > 0)
+        {
+            <span>@TrackerView.Percent(Current, Total).ToString("0")%</span>
+        }
+    </div>
+    @if (Total > 0)
+    {
+        <ProgressMeter Value="Current" Total="Total" Tone="@Tone" Label="@Label"/>
+    }
+</div>
+
+@code
+{
+    [Parameter]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public string Value { get; set; } = "0";
+
+    [Parameter]
+    public string? Of { get; set; }
+
+    [Parameter]
+    public string Detail { get; set; } = "";
+
+    [Parameter]
+    public string Icon { get; set; } = Icons.Material.Outlined.CheckCircle;
+
+    [Parameter]
+    public string Tone { get; set; } = "bronze";
+
+    [Parameter]
+    public double Current { get; set; }
+
+    [Parameter]
+    public double Total { get; set; }
+}

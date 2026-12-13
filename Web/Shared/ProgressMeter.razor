@@ -1,0 +1,24 @@
+<div
+    class="pt-meter @Tone"
+    role="progressbar"
+    aria-label="@Label"
+    aria-valuemin="0"
+    aria-valuemax="@Math.Max(1, Total)"
+    aria-valuenow="@Math.Clamp(Value, 0, Math.Max(1, Total))">
+    <span style="width: @(TrackerView.Number(TrackerView.Percent(Value, Total)))%"></span>
+</div>
+
+@code
+{
+    [Parameter]
+    public double Value { get; set; }
+
+    [Parameter]
+    public double Total { get; set; }
+
+    [Parameter]
+    public string Label { get; set; } = "Progress";
+
+    [Parameter]
+    public string Tone { get; set; } = "bronze";
+}

@@ -1,7 +1,27 @@
-﻿@layout MainLayout
+<nav class="pt-navigation" @onclick="OnNavigate">
+    <NavLink href="@Layout.Link("/progressiontracker")" Match="NavLinkMatch.All">
+        <MudIcon Icon="@Icons.Material.Outlined.SpaceDashboard"/>
+        <span>Overview</span>
+    </NavLink>
+    <NavLink href="@Layout.Link("/progressiontracker/collector")">
+        <MudIcon Icon="@Icons.Material.Outlined.WorkspacePremium"/>
+        <span>Collector</span>
+    </NavLink>
+    <NavLink href="@Layout.Link("/progressiontracker/hideout")">
+        <MudIcon Icon="@Icons.Material.Outlined.Cottage"/>
+        <span>Hideout</span>
+    </NavLink>
+    <NavLink href="@Layout.Link("/progressiontracker/questmap")">
+        <MudIcon Icon="@Icons.Material.Outlined.AccountTree"/>
+        <span>Quest atlas</span>
+    </NavLink>
+</nav>
 
-<MudNavMenu Rounded="true" Margin="Margin.Dense" Class="pa-2">
-    <MudNavLink Href="/progressiontracker" Match="NavLinkMatch.All">Home</MudNavLink>
-    <MudNavLink Href="/progressiontracker/collector" Match="NavLinkMatch.All">Collector</MudNavLink>
-    <MudNavLink Href="/progressiontracker/hideout" Match="NavLinkMatch.All">Hideout</MudNavLink>
-</MudNavMenu>
+@code
+{
+    [Parameter]
+    public MainLayout Layout { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnNavigate { get; set; }
+}

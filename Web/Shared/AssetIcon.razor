@@ -1,0 +1,49 @@
+@inject ProgressionTrackerOnLoad Tracker
+
+<img class="pt-asset @Class" src="@Source" alt="@Alt" loading="lazy" @onerror="OnError"/>
+
+@code
+{
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    [Parameter]
+    public string Alt { get; set; } = "";
+
+    [Parameter]
+    public string Category { get; set; } = "items";
+
+    [Parameter]
+    public string Class { get; set; } = "";
+
+    private bool _failed;
+    private string _previous = "";
+
+    private string Source
+    {
+        get
+        {
+            return Category == "traders"
+                ? _failed
+                    ? "/acidphantasm-progressiontracker/images/traders/blank.png"
+                    : Tracker.GetTraderImageUrl(Id)
+                : $"/acidphantasm-progressiontracker/images/items/{(_failed ? "blank" : Uri.EscapeDataString(Id))}.webp";
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        var key = Category + Id;
+        if (key != _previous)
+        {
+            _failed = false;
+            _previous = key;
+        }
+    }
+
+    private void OnError()
+    {
+        _failed = true;
+    }
+}
+ 

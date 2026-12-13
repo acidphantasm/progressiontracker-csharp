@@ -1,324 +1,279 @@
-﻿@page "/progressiontracker/hideout"
+@page "/progressiontracker/hideout"
 @layout MainLayout
-
-@using System.Reflection
-@using ProgressionTracker.Web.Shared
-@using SPTarkov.Server.Core.Models.Common
-@using SPTarkov.Server.Core.Models.Enums
 @using SPTarkov.Server.Core.Models.Enums.Hideout
+@inherits TrackerPageBase
+@inject IJSRuntime Js
+@inject ISnackbar Snackbar
 
-@inject ProgressionTrackerOnLoad ProgressionTrackerOnLoad;
-
-<MudMainContent Style="height: 100vh">
-    <MudContainer>
-        
-        <MudPaper Class="pa-3" Style="background-color: #2A0D12;">
-            <MudStack AlignItems="AlignItems.Center">
-                <MudText Typo="Typo.h2">Hideout</MudText>
-                <MudText Typo="Typo.caption">@($"Last Updated: {FormatShort(ProgressionTrackerOnLoad.LastUpdateCheck)} ago")</MudText>
-            </MudStack>
-        </MudPaper>
-
-        @foreach (var (currentProfileId, currentProfileName) in ProgressionTrackerOnLoad.ProfilesIdToName.Where(kvp => string.IsNullOrWhiteSpace(localSearchText) || kvp.Value.Contains(localSearchText, StringComparison.OrdinalIgnoreCase)))
+<PageTitle>Hideout · Progression Tracker</PageTitle>
+<PageHeader
+    Title="Hideout"
+    Eyebrow="BUILD YOUR BASE"
+    Description="Know what is ready, what is building, and what to bring out of your next raid.">
+    <Actions>
+        <button class="pt-button ghost" @onclick="() => _shopping = true">
+            <MudIcon Icon="@Icons.Material.Outlined.ShoppingBag"/>
+            Shopping list
+        </button>
+    </Actions>
+</PageHeader>
+@if (!HasProfile)
+{
+    <div class="pt-panel">
+        <EmptyState/>
+    </div>
+}
+else
+{
+    var areas = TrackerView.Areas(HideoutProgress, Tracker.GetHideoutAreaName).ToList();
+    var ready = areas.Count(a => TrackerView.Ready(HideoutProgress, a, Loyalty));
+    var building = areas.Count(a => HideoutProgress.AreasInConstruction.ContainsKey(a));
+    var allItems = HideoutItemSummary.Build(HideoutProgress).Values.ToList();
+    <div class="pt-stats">
+        <StatCard
+            Label="Upcoming upgrades"
+            Value="@areas.Count.ToString()"
+            Detail="Next level of each hideout area"
+            Icon="@Icons.Material.Outlined.Cottage"/>
+        <StatCard
+            Label="Ready to build"
+            Value="@ready.ToString()"
+            Detail="All requirements are met"
+            Current="ready"
+            Total="areas.Count"
+            Tone="green"
+            Icon="@Icons.Material.Outlined.CheckCircle"/>
+        <StatCard
+            Label="Under construction"
+            Value="@building.ToString()"
+            Detail="Work already underway"
+            Icon="@Icons.Material.Outlined.Construction"/>
+        <StatCard
+            Label="Items to collect"
+            Value="@allItems.Count(i => !i.Complete).ToString()"
+            Detail="Distinct item requirements still short"
+            Icon="@Icons.Material.Outlined.Inventory2"/>
+    </div>
+    <div class="pt-toolbar">
+        <div class="pt-tabs" role="tablist" aria-label="Hideout views">
+            <button
+                role="tab"
+                aria-selected="@((!_shopping).ToString().ToLowerInvariant())"
+                class="@(!_shopping ? "active" : "")"
+                @onclick="() => _shopping = false">
+                <MudIcon Icon="@Icons.Material.Outlined.GridView"/>
+                Area overview
+            </button>
+            <button
+                role="tab"
+                aria-selected="@_shopping.ToString().ToLowerInvariant()"
+                class="@(_shopping ? "active" : "")"
+                @onclick="() => _shopping = true">
+                <MudIcon Icon="@Icons.Material.Outlined.Checklist"/>
+                Shopping list
+            </button>
+        </div>
+        <span class="pt-toolbar-spacer"></span>
+        <label class="pt-search">
+            <MudIcon Icon="@Icons.Material.Outlined.Search"/>
+            <input
+                type="search"
+                aria-label="Search hideout"
+                placeholder="@(_shopping ? "Search items…" : "Search areas or items…")"
+                @bind="SearchQuery"
+                @bind:event="oninput"/>
+        </label>
+        @if (_shopping)
         {
-            <MudPaper Class="ma-4" Elevation="3">
-                <MudPaper Class="pa-3" Style="background-color: #2A0D12;">
-                    <MudText Typo="Typo.h6" Align="Align.Left">@currentProfileName</MudText>
-                </MudPaper>
-                
-                <MudExpansionPanels Elevation="0">
-                    <MudExpansionPanel Text="Total Required Items (Click to Expand)" Expanded="false">
-        
-                        <MudGrid Justify="Justify.FlexStart" Class="mb-4 mt-2">
-                            @foreach (var (templateId, itemData) in GetCombinedItemRequirements(currentProfileId))
-                            {
-                                var complete = itemData.CountOwned >= itemData.CountNeeded;
+            <label class="pt-check">
+                <input type="checkbox" @bind="_onlyMissing"/>
+                Only missing
+            </label>
+        }
+        else
+        {
+            <select class="pt-select" aria-label="Filter hideout area status" @bind="_areaState">
+                <option value="all">All areas</option>
+                <option value="ready">Ready to build</option>
+                <option value="blocked">Blocked</option>
+                <option value="building">Under construction</option>
+            </select>
+        }
+    </div>
+    if (!_shopping)
+    {
+        var visible = areas
+            .Where(AreaVisible)
+            .OrderBy(a => HideoutProgress.AreasInConstruction.ContainsKey(a)
+                ? 0
+                : TrackerView.Ready(HideoutProgress, a, Loyalty)
+                    ? 1
+                    : 2)
+            .ThenBy(Tracker.GetHideoutAreaName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        <div class="pt-result-count">@visible.Count area@(visible.Count == 1 ? "" : "s") · @ProfileName</div>
+        if (visible.Count == 0)
+        {
+            <div class="pt-panel">
+                <EmptyState
+                    Title="No areas in this view"
+                    Description="Try another filter. Fully upgraded areas have no next-level requirements to display."
+                    Icon="@Icons.Material.Outlined.Cottage"/>
+            </div>
+        }
 
-                                <MudItem xs="1">
-                                    <MudPaper Class="d-flex flex-column align-center justify-center p-1" Elevation="0">
-                                        <img src="@GetItemImageUrl(templateId)"
-                                             alt="@itemData.ItemName"
-                                             title="@itemData.ItemName"
-                                             style="
-                                                width: 48px;
-                                                height: 48px;
-                                                object-fit: contain;
-                                                border: @(complete ? "2px solid green" : "2px solid gray");
-                                                opacity: @(complete ? "1" : "0.4");
-                                                border-radius: 4px;" />
-
-                                        <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">
-                                            @itemData.ItemName
-                                        </MudText>
-
-                                        <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">
-                                            @itemData.CountOwned / @itemData.CountNeeded
-                                        </MudText>
-                                    </MudPaper>
-                                </MudItem>
-                            }
-                        </MudGrid>
-
-                    </MudExpansionPanel>
-                </MudExpansionPanels>
-                
-                <MudDivider Class="border-2 mb-2" />
-
-                <MudStack Spacing="2" Class="pa-3">
-                    @foreach (var (areaTypeEnum, items) in ProgressionTrackerOnLoad.ProfileHideoutProgressData[currentProfileId].ItemsNeededByArea)
+        <div class="pt-area-grid">
+            @foreach (var area in visible)
+            {
+                <HideoutAreaCard @key="@($"{ProfileId}:{area}")" Progress="HideoutProgress" Area="area"
+                                 Loyalty="Loyalty"/>
+            }
+        </div>
+    }
+    else
+    {
+        var visible = ShoppingItems.ToList();
+        <div class="pt-section-heading" style="margin-top:0">
+            <span>@visible.Count item requirement@(visible.Count == 1 ? "" : "s") · Shared stock counted once</span>
+            <button class="pt-button small ghost" @onclick="CopyMissing" disabled="@visible.All(i => i.Complete)">
+                <MudIcon Icon="@Icons.Material.Outlined.ContentCopy"/>
+                Copy missing items
+            </button>
+        </div>
+        if (visible.Count == 0)
+        {
+            <div class="pt-panel">
+                <EmptyState
+                    Title="Your list is clear"
+                    Description="No items match this view. Show all items or change the search."
+                    Icon="@Icons.Material.Outlined.CheckCircle"/>
+            </div>
+        }
+        else
+        {
+            <div class="pt-table-wrap">
+                <table class="pt-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Item</th>
+                        <th scope="col">Available</th>
+                        <th scope="col">Required</th>
+                        <th scope="col">Still needed</th>
+                        <th scope="col">Used by</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var item in visible)
                     {
-                        var areaTypeStringName = SplitPascalCase(areaTypeEnum.ToString());
-                        if (areaTypeEnum == HideoutAreas.WeaponStandSecondary) continue;
-
-                        <MudText Typo="Typo.h6" Class="mt-4 mb-2">
-                            @($"Area: {areaTypeStringName}")
-                        </MudText>
-                        <MudDivider Class="mb-2" />
-
-                        if (ProgressionTrackerOnLoad.ProfileHideoutProgressData[currentProfileId].AreasInConstruction.TryGetValue(areaTypeEnum, out var areaProgress))
-                        {
-                            var now = DateTime.UtcNow;
-                            var totalTimeSeconds = areaProgress.TotalConstructionTime ?? 0;
-                            var remainingSeconds = areaProgress.CompleteTime > now ? (areaProgress.CompleteTime - now).TotalSeconds : 0;
-
-                            var remainingTimeSpan = TimeSpan.FromSeconds(remainingSeconds);
-                            var hours = remainingTimeSpan.Hours;
-                            var minutes = remainingTimeSpan.Minutes;
-
-                            var percentComplete = areaProgress.Completed
-                                ? 100
-                                : (totalTimeSeconds > 0
-                                    ? 100 * (1 - remainingSeconds / totalTimeSeconds)
-                                    : 100);
-
-                            <MudProgressLinear Value="@percentComplete"
-                                               Color="@(areaProgress.Completed ? Color.Success : Color.Secondary)"
-                                               Class="mb-2"
-                                               Style="height: 24px;" />
-
-                            <MudText Typo="Typo.caption" Align="Align.Center">
-                                @(areaProgress.Completed ? "Construction Complete" : $"Construction in progress - {(hours > 0 ? $"{hours}h " : "")}{minutes}m remaining")
-                            </MudText>
-                        }
-                        else
-                        {
-                            if (ProgressionTrackerOnLoad.ProfileHideoutProgressData[currentProfileId].AreasNeededByArea.TryGetValue(areaTypeEnum, out var neededAreas))
-                            {
-                                <MudGrid Justify="Justify.FlexStart" Class="mb-2">
-                                    @foreach (var (requiredArea, (currentLevel, requiredLevel)) in neededAreas)
-                                    {
-                                        var requiredAreaStringName = SplitPascalCase(requiredArea.ToString());
-                                        var meetsRequirement = currentLevel >= requiredLevel;
-
-                                        <MudItem xs="1">
-                                            <MudPaper Class="d-flex flex-column align-center justify-center p-1 mb-2" Elevation="0">
-                                                <img src="@GetBlankImage()"
-                                                     alt="@requiredAreaStringName"
-                                                     title="Area Requires Attention"
-                                                     style="
-                                                         width: 48px;
-                                                         height: 48px;
-                                                         object-fit: contain;
-                                                         border: @(meetsRequirement ? "2px solid green" : "2px solid gray");
-                                                         opacity: @(meetsRequirement ? "1" : "0.4");
-                                                         border-radius: 4px;" />
-                                                <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">@($"{requiredAreaStringName}")</MudText>
-                                                <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">@($"{currentLevel}/{requiredLevel}")</MudText>
-                                            </MudPaper>
-                                        </MudItem>
-                                    }
-                                </MudGrid>
-                            }
-                            
-                            @if (ProgressionTrackerOnLoad.ProfileHideoutProgressData[currentProfileId].TraderLoyaltyNeededByArea.TryGetValue(areaTypeEnum, out var requiredTraders))
-                            {
-                                <MudGrid Justify="Justify.FlexStart" Class="mt-2 mb-2">
-                                    @foreach (var (traderId, requiredLevelNullable) in requiredTraders)
-                                    {
-                                        var requiredLevel = requiredLevelNullable ?? 0;
-                                        var currentLevel = ProgressionTrackerOnLoad.ProfileTraderLoyaltyStatus.TryGetValue(currentProfileId, out var traderDict) && traderDict.TryGetValue(traderId, out var level) ? level : 0;
-
-                                        var meetsRequirement = currentLevel >= requiredLevel;
-
-                                        <MudItem xs="1">
-                                            <MudPaper Class="d-flex flex-column align-center justify-center p-1" Elevation="0">
-                                                <img src="@GetTraderImageUrl(traderId)"
-                                                     alt="@traderId"
-                                                     title="@traderId"
-                                                     style="
-                                                        width: 48px;
-                                                        height: 48px;
-                                                        object-fit: contain;
-                                                        border: @(meetsRequirement ? "2px solid green" : "2px solid gray");
-                                                        opacity: @(meetsRequirement ? "1" : "0.4");
-                                                        border-radius: 4px;" />
-                                                <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">@GetTraderNameFromId(traderId)</MudText>
-                                                <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">@currentLevel / @requiredLevel LL</MudText>
-                                            </MudPaper>
-                                        </MudItem>
-                                    }
-                                </MudGrid>
-                            }
-
-                            <MudGrid Justify="Justify.FlexStart" Class="mt-2">
-                                @foreach (var itemData in items)
-                                {
-                                    <MudItem xs="1">
-                                        <MudPaper Class="d-flex flex-column align-center justify-center p-1" Elevation="0">
-                                            <img src="@GetItemImageUrl(itemData.TemplateId)"
-                                                 alt="@itemData.ItemName"
-                                                 title="@itemData.ItemName"
-                                                 style="
-                                                     width: 48px;
-                                                     height: 48px;
-                                                     object-fit: contain;
-                                                     border: @(itemData.Complete ? "2px solid green" : "2px solid gray");
-                                                     opacity: @(itemData.Complete ? "1" : "0.4");
-                                                     border-radius: 4px;" />
-                                            <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">@itemData.ItemName</MudText>
-                                            <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">@itemData.CountOwned / @itemData.CountNeeded</MudText>
-                                        </MudPaper>
-                                    </MudItem>
-                                }
-                            </MudGrid>
-                        }
+                        var missing = Math.Max(0, (item.CountNeeded ?? 0) - item.CountOwned);
+                        <tr>
+                            <td>
+                                <div class="pt-item-cell">
+                                    <AssetIcon Id="@item.TemplateId" Alt=""/>
+                                    <div>
+                                        <strong>@item.ItemName</strong>
+                                        <small>@(item.RequiresFoundInRaid ? "Found in raid" : "Any eligible items")</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="number">@item.CountOwned</td>
+                            <td class="number muted">@(item.CountNeeded ?? 0)</td>
+                            <td class="number @(missing > 0 ? "shortage" : "muted")">@(missing > 0 ? missing.ToString() : "—")</td>
+                            <td class="muted">@UsedBy(item)</td>
+                        </tr>
                     }
-                </MudStack>
-            </MudPaper>
+                    </tbody>
+                </table>
+            </div>
         }
-        <div style="height: 100px;"></div>
-    </MudContainer>
-</MudMainContent>
 
-<style>
-    .static-progress .mud-progress-linear-bar-buffer {
-        background-image: none;
-        transition: none !important;
-        animation: none !important;
+        <p class="pt-note">This list covers next-level upgrades. Construction already underway is excluded.
+            Found-in-raid stock is reserved for requirements that need it before allocating the remaining inventory.</p>
     }
-    .static-progress .mud-progress-linear-bar {
-        background-color: #907B6B25;
-        background-image: none;
-        transition: none !important;
-        animation: none !important;
-    }
-    .static-progress .mud-progress-linear-bar:first-child {
-        background-size: 10px 10px;
-        background-image: none !important;
-        background-position: 0 -23px;
-    }
-</style>
+}
 
-@code {
-    private System.Timers.Timer? _refreshTimer;
-    private string localSearchText = "";
-    protected override void OnInitialized()
+@code
+{
+    private bool _shopping;
+    private bool _onlyMissing = true;
+    private string _areaState = "all";
+    private string _areaSearch = "";
+    private string _itemSearch = "";
+
+    private string SearchQuery
     {
-        _refreshTimer = new System.Timers.Timer(30000);
-        _refreshTimer.Elapsed += (sender, args) =>
+        get
         {
-            InvokeAsync(StateHasChanged);
-        };
-        _refreshTimer.AutoReset = true;
-        _refreshTimer.Start();
-        
-        localSearchText = MainLayout.ProfileSearch;
-        ProgressionTrackerOnLoad.OnProgressionUpdated += RefreshUi;
-        MainLayout.OnSearchChanged += HandleSearchChanged;
-    }
-    
-    private void HandleSearchChanged(string newSearch)
-    {
-        localSearchText = newSearch;
-        RefreshUi();
-    }
+            return _shopping ? _itemSearch : _areaSearch;
+        }
 
-    private void RefreshUi()
-    {
-        InvokeAsync(StateHasChanged);
-    }
-    
-    private string GetItemImageUrl(string itemId)
-    {
-        var path = Path.Combine(ProgressionTrackerOnLoad.ModPath, "wwwroot", "images", "items", $"{itemId}.webp");
-        return !File.Exists(path) ? "/acidphantasm-progressiontracker/images/items/blank.webp" : $"/acidphantasm-progressiontracker/images/items/{itemId}.webp";
-    }
-    
-    private string GetTraderImageUrl(string traderId)
-    {
-        var path = Path.Combine(ProgressionTrackerOnLoad.ModPath, "wwwroot", "images", "traders", $"{traderId}.png");
-        return !File.Exists(path) ? "/acidphantasm-progressiontracker/images/traders/blank.png" : $"/acidphantasm-progressiontracker/images/traders/{traderId}.png";
-    }
-    
-    private string GetBlankImage()
-    {
-        return $"/acidphantasm-progressiontracker/images/traders/blank.png";
-    }
-    
-    private string? GetTraderNameFromId(MongoId id)
-    {
-        var traderField = typeof(Traders).GetFields(BindingFlags.Public | BindingFlags.Static);
-
-        foreach (var traderInfo in traderField)
+        set
         {
-            if (traderInfo.GetValue(null) is MongoId mongoId && mongoId == id)
+            if (_shopping)
             {
-                return traderInfo.Name;
+                _itemSearch = value;
+            }
+            else
+            {
+                _areaSearch = value;
             }
         }
-
-        return null;
     }
-    
-    private string FormatShort(DateTime timestamp)
+
+    private IEnumerable<HideoutItemRequirement> ShoppingItems
     {
-        var span = DateTime.UtcNow - timestamp.ToUniversalTime();
-
-        if (span.TotalSeconds < 60)
-            return $"{(int)span.TotalSeconds}s";
-
-        if (span.TotalMinutes < 60)
-            return $"{(int)span.TotalMinutes}m {(int)span.Seconds}s";
-
-        return span.TotalHours < 24 ? $"{(int)span.TotalHours}h {(int)span.Minutes}m" : $"{(int)span.TotalDays}d {(int)span.Hours}h";
-    }
-    
-    private Dictionary<string, (string ItemName, int CountOwned, int? CountNeeded)> GetCombinedItemRequirements(string profileId)
-    {
-        var result = new Dictionary<string, (string ItemName, int CountOwned, int? CountNeeded)>();
-
-        var hideoutData = ProgressionTrackerOnLoad.ProfileHideoutProgressData[profileId];
-
-        foreach (var (_, items) in hideoutData.ItemsNeededByArea)
+        get
         {
-            foreach (var item in items)
-            {
-                if (!result.TryGetValue(item.TemplateId, out var existing))
-                {
-                    result[item.TemplateId] =
-                    (
-                        item.ItemName,
-                        item.CountOwned,
-                        item.CountNeeded
-                    );
-                }
-                else
-                {
-                    result[item.TemplateId] =
-                    (
-                        existing.ItemName,
-                        existing.CountOwned + item.CountOwned,
-                        existing.CountNeeded + item.CountNeeded
-                    );
-                }
-            }
+            return HideoutItemSummary
+                .Build(HideoutProgress).Values
+                .Where(i => (!_onlyMissing || !i.Complete) && i.ItemName.Contains(_itemSearch, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(i => Math.Max(0, (i.CountNeeded ?? 0) - i.CountOwned))
+                .ThenBy(i => i.ItemName, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    private bool AreaVisible(HideoutAreas area)
+    {
+        var building = HideoutProgress.AreasInConstruction.ContainsKey(area);
+        var ready = TrackerView.Ready(HideoutProgress, area, Loyalty);
+        var state = _areaState == "all" || _areaState == "building" && building || _areaState == "ready" && ready
+                    || _areaState == "blocked" && !building && !ready;
+        return state
+               && (Tracker.GetHideoutAreaName(area).Contains(_areaSearch, StringComparison.OrdinalIgnoreCase)
+                   || (HideoutProgress.ItemsNeededByArea.GetValueOrDefault(area)?.Any(i => i.ItemName.Contains(_areaSearch, StringComparison.OrdinalIgnoreCase)) ?? false));
+    }
+
+    private string UsedBy(HideoutItemRequirement item)
+    {
+        return string.Join(
+            ", ",
+            TrackerView
+                .Areas(HideoutProgress, Tracker.GetHideoutAreaName)
+                .Where(a => !HideoutProgress.AreasInConstruction.ContainsKey(a)
+                            && (HideoutProgress.ItemsNeededByArea.GetValueOrDefault(a)?.Any(i => i.TemplateId == item.TemplateId && i.RequiresFoundInRaid == item.RequiresFoundInRaid) ?? false))
+                .Select(Tracker.GetHideoutAreaName));
+    }
+
+    private async Task CopyMissing()
+    {
+        var text = string.Join(
+            Environment.NewLine,
+            ShoppingItems
+                .Where(i => !i.Complete)
+                .Select(i => $"{Math.Max(0, (i.CountNeeded ?? 0) - i.CountOwned)} × {i.ItemName}{(i.RequiresFoundInRaid ? " (found in raid)" : "")}"));
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
         }
 
-        return result;
-    }
-    
-    private string SplitPascalCase(string text)
-    {
-        return string.IsNullOrWhiteSpace(text) ? text : System.Text.RegularExpressions.Regex.Replace(text, "(?<!^)([A-Z])", " $1");
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            Snackbar.Add("Shopping list copied.", Severity.Success);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Clipboard access is unavailable in this browser.", Severity.Warning);
+        }
     }
 }

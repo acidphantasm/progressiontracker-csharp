@@ -8,7 +8,7 @@
     <OutputType>Library</OutputType>
     <Version>1.1.0</Version>
     <!-- The two lines below will set the output path for the binaries -->
-    <OutputPath>bin\$(Configuration)\$(ProjectName)\$(AssemblyName)\</OutputPath>
+    <OutputPath>bin\$(Configuration)\$(MSBuildProjectName)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <PackageId>acidphantasm-progressiontracker</PackageId>
   </PropertyGroup>
@@ -20,7 +20,7 @@
         <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
     </PropertyGroup>
     <PropertyGroup>
-        <TarkovDir Condition=" '$(TarkovDir)' == '' ">D:\SPT 4.1 BE\</TarkovDir>
+        <TarkovDir Condition=" '$(TarkovDir)' == '' ">D:\SPT 4.1\</TarkovDir>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
@@ -35,16 +35,16 @@
     <PackageReference Include="SPTarkov.Server.Web" Version="4.1.0" />
   </ItemGroup>
 
-    <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SkipModPackaging)' != 'true'">
         <PropertyGroup>
-            <ModOutputDir>$(TarkovDir)SPT_Runtime\user\mods\$(ProjectName)\</ModOutputDir>
-            <ReleaseOutputDir>$(ProjectDir)release\$(ProjectName)\SPT_Runtime\user\mods\$(ProjectName)\</ReleaseOutputDir>
-            <ZipFile>$(ProjectDir)release\$(ProjectName).7z</ZipFile>
+            <ModOutputDir>$(TarkovDir)SPT_Runtime\user\mods\$(MSBuildProjectName)\</ModOutputDir>
+            <ReleaseOutputDir>$(ProjectDir)release\$(MSBuildProjectName)\SPT_Runtime\user\mods\$(MSBuildProjectName)\</ReleaseOutputDir>
+            <ZipFile>$(ProjectDir)release\$(MSBuildProjectName).7z</ZipFile>
             <SevenZipExe>"C:\Program Files\7-Zip\7z.exe"</SevenZipExe>
         </PropertyGroup>
 
         <ItemGroup>
-            <ServerComponents Include="$(ProjectDir)bin\Release\$(ProjectName)\*.*" />
+            <ServerComponents Include="$(TargetDir)*.*" />
             <WebAssets Include="$(ProjectDir)wwwroot\**\*.*" />
         </ItemGroup>
 
@@ -59,7 +59,7 @@
 
         <Delete Files="$(ZipFile)" Condition="Exists('$(ZipFile)')" />
 
-        <Exec Command='$(SevenZipExe) a -t7z "$(ZipFile)" "$(ProjectDir)release\$(ProjectName)\*" -mx=5 -m0=lzma2' />
+        <Exec Command='$(SevenZipExe) a -t7z "$(ZipFile)" "$(ProjectDir)release\$(MSBuildProjectName)\*" -mx=5 -m0=lzma2' />
     </Target>
 
 </Project>

@@ -1,303 +1,517 @@
-﻿@using ProgressionTracker.Globals
-@using ProgressionTracker.Models.Enums
-@using ProgressionTracker.Web.Core
-@using Color = MudBlazor.Color
 @inherits LayoutComponentBase
-
+@implements IDisposable
+@using Microsoft.AspNetCore.WebUtilities
+@using ProgressionTracker.Globals
+@using ProgressionTracker.Models.Enums
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+@inject ProgressionTrackerOnLoad Tracker
+@inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
 <HeadContent>
-    <link href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" rel="stylesheet" />
-    <meta name="robots" content="noindex, nofollow">
-    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&amp;family=Roboto:ital,wght@0,100..900;1,100..900&amp;display=swap" rel="stylesheet">
-    <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+    <link href="/acidphantasm-progressiontracker/css/tracker.css?v=4" rel="stylesheet"/>
+    <link href="/acidphantasm-progressiontracker/css/atlas.css?v=4" rel="stylesheet"/>
+    <meta name="robots" content="noindex, nofollow"/>
 </HeadContent>
-
-<MudThemeProvider Theme="@ThemeAdjustments" IsDarkMode/>
+<MudThemeProvider Theme="Theme" IsDarkMode="true"/>
 <MudPopoverProvider/>
-<MudSnackbarProvider />
-<MudDialogProvider />
-
-<div class="no-highlight">
-    <MudLayout>
-        <MudAppBar Dense Elevation="1">
-            <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.MenuOpen" Color="Color.Inherit" OnClick="@((e) => DrawerToggle())">Menu</MudButton>
-            <MudSpacer/>
-                <MudTextField @bind-Value="ProfileSearch" Immediate="true" Placeholder="Find specific profile..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Class="mb-3"/>
-            <MudSpacer/>
-            <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Refresh" Color="Color.Inherit" OnClick="@((e) => RefreshData())" Disabled="_isReloading">Reload Config</MudButton>
-            <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save" Color="Color.Inherit" OnClick="@((e) => SaveData())" Disabled="_isSaving">Save Config</MudButton>
-        </MudAppBar>
-        <MudDrawer @bind-Open="_drawerOpen" Elevation="2" ClipMode="DrawerClipMode.Always" Variant="@DrawerVariant.Temporary" Breakpoint="Breakpoint.None">
-            <MudDrawerHeader>
-                <MudText Typo="Typo.h5" Class="mt-1">SETTINGS</MudText>
-            </MudDrawerHeader>
-            <NavMenu/>
-        </MudDrawer>
-        <MudMainContent Class="pt-3">
-            @if (_appDisableAnimations)
-            {
-                <div class="no-animation-content">
-                    @Body
+<MudSnackbarProvider/>
+<MudDialogProvider/>
+<div class="pt-app @(DisableAnimations ? "pt-reduce-motion" : "")">
+    <a class="pt-skip-link" href="@(Navigation.Uri.Split('#')[0] + "#pt-main")">Skip to content</a>
+    @if (_menuOpen)
+    {
+        <button class="pt-nav-scrim" aria-label="Close navigation" @onclick="() => _menuOpen = false"></button>
+    }
+    <aside class="pt-sidebar @(_menuOpen ? "is-open" : "")" aria-label="Main navigation">
+        <a class="pt-brand" href="@Link("/progressiontracker")">
+            <span class="pt-brand-mark">
+                <MudIcon Icon="@Icons.Material.Outlined.Route"/>
+            </span>
+            <span>
+                PROGRESSION
+                <small>TRACKER</small>
+            </span>
+        </a>
+        <hr class="pt-nav-divider"/>
+        <NavMenu Layout="this" OnNavigate="() => _menuOpen = false"/>
+        <div class="pt-sidebar-profile">
+            <span class="pt-avatar">@(HasProfile ? TrackerView.Initials(SelectedProfileName) : "—")</span>
+            <div>
+                <strong>@SelectedProfileName</strong>
+                <small>@ProfileDescription</small>
+            </div>
+            <span class="pt-live-dot" title="Tracking this profile"></span>
+        </div>
+        <div class="pt-sidebar-bottom">
+            <NavLink class="pt-settings-link" href="@Link("/progressiontracker/settings")">
+                <MudIcon Icon="@Icons.Material.Outlined.Settings"/>
+                <span>Settings</span>
+                @if (HasPendingChanges)
+                {
+                    <span class="pt-dirty-dot" aria-label="Unsaved settings"></span>
+                }
+            </NavLink>
+            <a class="pt-settings-link" href="/" aria-label="Return to SPT server">
+                <MudIcon Icon="@Icons.Material.Outlined.ArrowBack"/>
+                <span>SPT server</span>
+            </a>
+            <div class="pt-sidebar-version">
+                <span>v@(new ModMetadata().Version)</span>
+            </div>
+        </div>
+    </aside>
+    <div class="pt-workspace">
+        <header class="pt-topbar">
+            <button
+                class="pt-icon-button pt-menu-button"
+                aria-label="Open navigation"
+                aria-expanded="@_menuOpen.ToString().ToLowerInvariant()"
+                @onclick="() => _menuOpen = !_menuOpen">
+                <MudIcon Icon="@Icons.Material.Outlined.Menu"/>
+            </button>
+            <div class="pt-profile-nav" @ref="_profileNav" data-overflow="true">
+                <div class="pt-profile-tabs" role="group" aria-label="Active profile">
+                    @foreach (var (id, name) in Data.ProfilesIdToName.OrderBy(p => p.Value, StringComparer.OrdinalIgnoreCase))
+                    {
+                        <button
+                            class="pt-profile-tab @(id == SelectedProfileId ? "active" : "")"
+                            aria-pressed="@((id == SelectedProfileId).ToString().ToLowerInvariant())"
+                            @onclick="() => SelectProfile(id)">
+                            <span class="pt-avatar small">@TrackerView.Initials(name)</span>
+                            <span>@ProfileOption(id, name)</span>
+                        </button>
+                    }
                 </div>
-            }
-            else
-            {
-                <div class="content">
-                    @Body
+                <div class="pt-profile-switcher">
+                    <span class="pt-avatar small">@(HasProfile ? TrackerView.Initials(SelectedProfileName) : "—")</span>
+                    <label class="pt-sr-only" for="pt-profile">Active profile</label>
+                    <select
+                        id="pt-profile"
+                        value="@SelectedProfileId"
+                        @onchange="ProfileSelected"
+                        disabled="@(Data.ProfilesIdToName.Count == 0)">
+                        @if (Data.ProfilesIdToName.Count == 0)
+                        {
+                            <option value="">No profiles available</option>
+                        }
+                        @foreach (var (id, name) in Data.ProfilesIdToName.OrderBy(p => p.Value, StringComparer.OrdinalIgnoreCase))
+                        {
+                            <option value="@id">@ProfileOption(id, name)</option>
+                        }
+                    </select>
                 </div>
-            }
-        </MudMainContent>
-        <MudAppBar Dense Elevation="1" Bottom>
-            <MudCheckBox @bind-Value="_appDisableAnimations" Label="Disable Animations"/>
-            <MudCheckBox @bind-Value="_appAllowUpdateChecks" Label="Enable Update Checks"/>
-            <MudIcon Icon="@Icons.Material.Filled.Update" Class="ml-3"/> <MudText Class="ml-2 mr-2">Update Timer</MudText> <MudSlider @bind-Value="_updateTimer" Min="300" Max="3600" Variant="Variant.Filled" Immediate="true" Style="width: 200px;" Color="Color.Secondary" ValueLabel="true" Step="60" ValueLabelFormat="@("0 seconds")"/>
-            <MudCheckBox @bind-Value="_logUpdatesInConsole" Label="Log Updates To Console"/>
-            <MudSpacer/>
-            @if (pendingChanges.Count > 0)
-            {
-                <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="ShowPendingChanges">@pendingChanges.Count.ToString() Unsaved changes</MudButton>
-            }
-            @if (pendingChanges.Count == 0)
-            {
-                <MudButton Variant="Variant.Outlined" Color="Color.Inherit">@pendingChanges.Count.ToString() Unsaved Changes</MudButton>
-            }
-        </MudAppBar>
-    </MudLayout>
+            </div>
+            <button
+                class="pt-icon-button"
+                aria-label="Refresh profile data"
+                title="Refresh profile data"
+                disabled="@_isRefreshing"
+                @onclick="RefreshProfilesAsync">
+                <MudIcon Icon="@Icons.Material.Outlined.Refresh" Class="@(_isRefreshing ? "pt-spin" : "")"/>
+            </button>
+        </header>
+        @if (HasPendingChanges)
+        {
+            <div class="pt-unsaved-banner" role="status">
+                <span>
+                    <span class="pt-dirty-dot"></span>
+                    You have unsaved settings.
+                </span>
+                <a href="@Link("/progressiontracker/settings")">
+                    Review changes
+                    <span aria-hidden="true">→</span>
+                </a>
+            </div>
+        }
+        <main id="pt-main" class="pt-main" tabindex="-1">
+            <CascadingValue Value="this">@Body</CascadingValue>
+        </main>
+        <footer class="pt-footer">
+            <span>
+                <span class="pt-live-dot"></span>
+                Profile data updated @TrackerView.Ago(Data.UpdatedAt)
+            </span>
+            <span>Quest changes update live · Inventory refreshes every @RefreshInterval</span>
+        </footer>
+    </div>
 </div>
 
-<style>
-    .custom-blur-background {
-        backdrop-filter: blur(7px);
-    }
-    #blazor-error-ui {
-        background: lightyellow;
-        bottom: 0;
-        box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
-        display: none;
-        left: 0;
-        padding: 0.6rem 1.25rem 0.7rem 1.25rem;
-        position: fixed;
-        width: 100%;
-        z-index: 1000;
-        color: red;
-        margin-left: 3rem;
-    }
+@code
+{
+    public ProgressionSnapshot Data { get; private set; } = new();
 
-    #blazor-error-ui .dismiss {
-        cursor: pointer;
-        position: absolute;
-        right: 0.75rem;
-        top: 0.5rem;
-    }
+    public string SelectedProfileId { get; private set; } = "";
 
-    .no-highlight {
-        -webkit-user-drag: none;
-        -webkit-user-select: none;
-        user-select: none;
-    }
-
-    :scope .content {
-        overflow: auto;
-        position: relative;
-        animation-name: transition;
-        animation-duration: 1.5s;
-        animation-delay: 0s;
-        animation-fill-mode: forwards;
-    }
-
-    .content::before {
-        content: "";
-        position: fixed;
-        background-position: 0px 0px;
-        top: 0;
-        left: 0;
-        right: 0;
-        z-index: -1;
-        display: block;
-        width: 100%;
-        height: 100%;
-        background-image: url('/acidphantasm-progressiontracker/images/background.jpg');
-        background-size: cover;
-        -webkit-filter: blur(5px);
-        -moz-filter: blur(5px);
-        filter: blur(5px);
-        animation-name: transitionBG;
-        animation-duration: 3.5s;
-        animation-delay: 1s;
-        animation-fill-mode: forwards;
-    }
-
-    :scope .no-animation-content {
-        overflow: auto;
-        position: relative;
-        user-select: none;
-        -webkit-user-drag: none;
-        -webkit-user-select: none;
-    }
-
-    .no-animation-content::before {
-        content: "";
-        position: fixed;
-        background-position: 0px 0px;
-        top: 0;
-        left: 0;
-        right: 0;
-        z-index: -1;
-        display: block;
-        background-image: url('/acidphantasm-progressiontracker/images/background.jpg');
-        background-size: cover;
-        width: 100%;
-        height: 100%;
-        -webkit-filter: blur(5px);
-        -moz-filter: blur(5px);
-        filter: blur(5px);
-    }
-</style>
-
-@code {
-    private static MainLayout? _app;
-    
-    bool _drawerOpen = false;
-    
-    static bool _unsavedChanges = false;
-    public static List<string> pendingChanges = new();
-    private static bool _isSaving = false;
-    private static bool _isReloading = false;
-    public static bool AlreadyCheckedForUpdate = false;
-    public static bool UpdateAvailable = false;
-    
-    private static string _profileSearch = "";
-    public static string ProfileSearch
+    public string SelectedProfileName
     {
-        get => _profileSearch;
-        set
+        get
         {
-            if (_profileSearch != value)
+            return Data.ProfilesIdToName.GetValueOrDefault(SelectedProfileId, "No active profile");
+        }
+    }
+
+    public bool HasProfile
+    {
+        get
+        {
+            return Data.ProfilesIdToName.ContainsKey(SelectedProfileId);
+        }
+    }
+
+    public ProfileOverview? Profile
+    {
+        get
+        {
+            return Data.ProfileDetails.GetValueOrDefault(SelectedProfileId);
+        }
+    }
+
+    public string ProfileDescription
+    {
+        get
+        {
+            return Profile is { Level: > 0 } p
+                ? $"{p.Side.ToUpperInvariant()} · Level {p.Level}"
+                : "Choose a profile to get started";
+        }
+    }
+
+    public string RefreshInterval
+    {
+        get
+        {
+            return $"{ModConfig.Config.ConfigAppSettings.UpdateTimer / 60:0.#} minutes";
+        }
+    }
+
+    private ElementReference _profileNav;
+    private IJSObjectReference? _profileModule;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            _profileModule = await Js.InvokeAsync<IJSObjectReference>("import", "/acidphantasm-progressiontracker/js/profile-nav.js?v=1");
+            if (_disposed)
             {
-                _profileSearch = value;
-                OnSearchChanged?.Invoke(value);
+                await _profileModule.DisposeAsync();
+                return;
             }
+
+            await _profileModule.InvokeVoidAsync("observe", _profileNav);
         }
-    }
-    public static event Action<string>? OnSearchChanged;
-    
-    public static bool _appDisableAnimations
-    {
-        get => ModConfig.Config.ConfigAppSettings.DisableAnimations;
-        set
-        {
-            ModConfig.Config.ConfigAppSettings.DisableAnimations = value;
-            Utils.UpdateView(value, ModConfig.OriginalConfig.ConfigAppSettings.DisableAnimations);
-        }
-    }
-    public static bool _appAllowUpdateChecks
-    {
-        get => ModConfig.Config.ConfigAppSettings.AllowUpdateChecks;
-        set
-        {
-            ModConfig.Config.ConfigAppSettings.AllowUpdateChecks = value;
-            Utils.UpdateView(value, ModConfig.OriginalConfig.ConfigAppSettings.AllowUpdateChecks);
-        }
-    }
-    public static int _updateTimer
-    {
-        get => ModConfig.Config.ConfigAppSettings.UpdateTimer;
-        set
-        {
-            ModConfig.Config.ConfigAppSettings.UpdateTimer = value;
-            Utils.UpdateView(value, ModConfig.OriginalConfig.ConfigAppSettings.UpdateTimer);
-        }
-    }
-    public static bool _logUpdatesInConsole
-    {
-        get => ModConfig.Config.ConfigAppSettings.LogUpdatesInConsole;
-        set
-        {
-            ModConfig.Config.ConfigAppSettings.LogUpdatesInConsole = value;
-            Utils.UpdateView(value, ModConfig.OriginalConfig.ConfigAppSettings.LogUpdatesInConsole);
-        }
+        catch (JSDisconnectedException) {}
     }
 
-    MudTheme ThemeAdjustments = new MudTheme()
-    {
-        PaletteDark = new PaletteDark()
-        {
-            Primary = "#2A0D12",
-            Secondary = "#907B6B",
-            Background = "#160C10",
-            Surface = "#1A1219",
-            DrawerBackground = "#160C10",
-            DrawerText = "#907B6B",
-            DrawerIcon = "#907B6B",
-            AppbarBackground = "#2A0D12",
-            AppbarText = "#907B6B",
-            TextPrimary = "#E0D6C5",
-            TextSecondary = "#CFC1B3",
-            TextDisabled = "#7A6B60",
-            ActionDefault = "#907B6B",
-            ActionDisabled = "#7A6B60",
-            ActionDisabledBackground = "#2B2227",
-            LinesDefault = "#2B2227",
-            TableLines = "#2B2227",
-            TableStriped = "#1A1219",
-            Success = "#907B6B",
-            Info = "#CFC1B3",
-            Warning = "#D9BBA0",
-            Error = "#B0302A",
-        },
-    };
+    private bool _menuOpen;
+    private bool _isRefreshing;
+    private bool _disposed;
+    private bool _viewReady;
+    private Timer? _timer;
+    private bool _isSaving;
+    private bool _isReloading;
+    private ServerConfig _settings;
+    private ServerConfig _baseline;
 
     public MainLayout()
     {
-        _app = this;
+        _settings = ModConfig.Config;
+        _baseline = ModConfig.Copy(_settings);
     }
 
-    public static void EnableUnsavedChangesButton()
+    public bool IsBusy
     {
-        _unsavedChanges = true;
-        _app?.StateHasChanged();
+        get
+        {
+            return _isSaving || _isReloading;
+        }
     }
 
-    public static void TriggerUIRefresh()
+    public bool HasPendingChanges
     {
-        _app?.StateHasChanged();
+        get
+        {
+            return PendingChanges.Count > 0;
+        }
     }
 
-    void DrawerToggle()
+    public List<string> PendingChanges
     {
-        _drawerOpen = !_drawerOpen;
+        get
+        {
+            var changes = new List<string>();
+            var a = _settings.ConfigAppSettings;
+            var b = _baseline.ConfigAppSettings;
+            if (a.DisableAnimations != b.DisableAnimations)
+            {
+                changes.Add("Animations");
+            }
+
+            if (a.AllowUpdateChecks != b.AllowUpdateChecks)
+            {
+                changes.Add("Update checks");
+            }
+
+            if (a.UpdateTimer != b.UpdateTimer)
+            {
+                changes.Add("Refresh interval");
+            }
+
+            if (a.LogUpdatesInConsole != b.LogUpdatesInConsole)
+            {
+                changes.Add("Console logging");
+            }
+
+            return changes;
+        }
     }
-    private async Task SaveData()
+
+    public bool DisableAnimations
     {
+        get
+        {
+            return _settings.ConfigAppSettings.DisableAnimations;
+        }
+
+        set
+        {
+            _settings.ConfigAppSettings.DisableAnimations = value;
+            DraftChanged();
+        }
+    }
+
+    public bool AllowUpdateChecks
+    {
+        get
+        {
+            return _settings.ConfigAppSettings.AllowUpdateChecks;
+        }
+
+        set
+        {
+            _settings.ConfigAppSettings.AllowUpdateChecks = value;
+            StateHasChanged();
+        }
+    }
+
+    public int UpdateTimer
+    {
+        get
+        {
+            return _settings.ConfigAppSettings.UpdateTimer;
+        }
+
+        set
+        {
+            _settings.ConfigAppSettings.UpdateTimer = Math.Clamp(value, 300, 3600);
+            DraftChanged();
+        }
+    }
+
+    public bool LogUpdatesInConsole
+    {
+        get
+        {
+            return _settings.ConfigAppSettings.LogUpdatesInConsole;
+        }
+
+        set
+        {
+            _settings.ConfigAppSettings.LogUpdatesInConsole = value;
+            StateHasChanged();
+        }
+    }
+
+    private void DraftChanged()
+    {
+        if (_viewReady && !_disposed)
+        {
+            StateHasChanged();
+        }
+    }
+
+    private static readonly MudTheme Theme = new()
+    {
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#c7aa7b",
+            Secondary = "#82c9a0",
+            Background = "#101310",
+            Surface = "#191d19",
+            DrawerBackground = "#141714",
+            TextPrimary = "#edece5",
+            TextSecondary = "#a1a79e",
+            Success = "#82c9a0",
+            Info = "#86b8e2",
+            Warning = "#d4ad65",
+            Error = "#d78f88",
+            LinesDefault = "#30362f",
+            ActionDefault = "#a1a79e"
+        },
+        LayoutProperties = new LayoutProperties
+        {
+            DefaultBorderRadius = "12px"
+        }
+    };
+
+    protected override void OnInitialized()
+    {
+        _viewReady = true;
+        Data = Tracker.Snapshot;
+        ReadProfileFromLocation();
+        Tracker.OnProgressionUpdated += QueueRefresh;
+        Navigation.LocationChanged += LocationChanged;
+        _timer = new Timer(_ => QueueRefresh(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    private string ProfileOption(string id, string name)
+    {
+        var detail = Data.ProfileDetails.GetValueOrDefault(id);
+        var level = detail is { Level: > 0 } ? $" · Lv {detail.Level}" : "";
+        var duplicate = Data.ProfilesIdToName.Values.Count(n => n == name) > 1
+            ? $" · #{id[^Math.Min(6, id.Length)..]}"
+            : "";
+        return name + level + duplicate;
+    }
+
+    private void ReadProfileFromLocation()
+    {
+        var query = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        if (query.TryGetValue("profile", out var requested) && Data.ProfilesIdToName.ContainsKey(requested.ToString()))
+        {
+            SelectedProfileId = requested.ToString();
+        }
+
+        if (!Data.ProfilesIdToName.ContainsKey(SelectedProfileId))
+        {
+            SelectedProfileId = Data.ProfilesIdToName
+                .OrderBy(p => p.Value, StringComparer.OrdinalIgnoreCase)
+                .Select(p => p.Key)
+                .FirstOrDefault() ?? "";
+        }
+    }
+
+    private void ProfileSelected(ChangeEventArgs args)
+    {
+        SelectProfile(args.Value?.ToString() ?? "");
+    }
+
+    public void SelectProfile(string id)
+    {
+        if (!Data.ProfilesIdToName.ContainsKey(id) || id == SelectedProfileId)
+        {
+            return;
+        }
+
+        SelectedProfileId = id;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("profile", id), replace: true);
+        StateHasChanged();
+    }
+
+    public string Link(string path)
+    {
+        return string.IsNullOrEmpty(SelectedProfileId)
+            ? path
+            : QueryHelpers.AddQueryString(path, "profile", SelectedProfileId);
+    }
+
+    public string QuestLink(string id)
+    {
+        return QueryHelpers.AddQueryString(Link("/progressiontracker/questmap"), "quest", id);
+    }
+
+    private void LocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        QueueRefresh();
+    }
+
+    private void QueueRefresh()
+    {
+        _ = RefreshViewAsync();
+    }
+
+    private async Task RefreshViewAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
         try
         {
-            _isSaving = true;
-            StateHasChanged();
-            
-            var result = await ModConfig.SaveConfig();
-
-            StateHasChanged();
-            switch (result)
+            await InvokeAsync(() =>
             {
-                case ConfigOperationResult.Success:
-                    Snackbar.Add("Config saved successfully.", Severity.Info, config => { config.ShowCloseIcon = false; });
-                    pendingChanges.Clear();
-                    _unsavedChanges = false;
-                    break;
-                case ConfigOperationResult.ActiveProcess:
-                    Snackbar.Add("Another process is already running.", Severity.Warning, config => { config.ShowCloseIcon = false; });
-                    break;
-                case ConfigOperationResult.Failure:
-                default:
-                    Snackbar.Add("Config failed to save.", Severity.Error, config => { config.ShowCloseIcon = false; });
-                    break;
-            }
+                if (_disposed)
+                {
+                    return;
+                }
+
+                Data = Tracker.Snapshot;
+                ReadProfileFromLocation();
+                StateHasChanged();
+            });
         }
-        catch (Exception ex)
+        catch (ObjectDisposedException) {}
+        catch (InvalidOperationException) when (_disposed) {}
+    }
+
+    public async Task RefreshProfilesAsync()
+    {
+        if (_isRefreshing)
         {
-            Snackbar.Add($"Unexpected error: {ex.Message}", Severity.Error, config => { config.ShowCloseIcon = false; });
+            return;
+        }
+
+        _isRefreshing = true;
+        try
+        {
+            await Task.Yield();
+            var previous = Tracker.Snapshot;
+            Tracker.RefreshProfileData();
+            Data = Tracker.Snapshot;
+            ReadProfileFromLocation();
+            Snackbar.Add(
+                ReferenceEquals(previous, Data)
+                    ? "Data could not be refreshed. See the server log for details."
+                    : "Profile data refreshed.",
+                ReferenceEquals(previous, Data) ? Severity.Warning : Severity.Success);
+        }
+        finally
+        {
+            _isRefreshing = false;
+        }
+    }
+
+    public async Task SaveSettingsAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        StateHasChanged();
+        var draft = ModConfig.Copy(_settings);
+        try
+        {
+            var result = await ModConfig.SaveConfig(draft);
+            if (result == ConfigOperationResult.Success)
+            {
+                _baseline = draft;
+                Snackbar.Add("Settings saved.", Severity.Success);
+            }
+            else
+            {
+                ShowOperationFailure(result, "save");
+            }
         }
         finally
         {
@@ -305,132 +519,97 @@
             StateHasChanged();
         }
     }
-    
-    private async Task RefreshData()
-    {
-        if (_unsavedChanges || pendingChanges.Count > 0)
-        {
-            var changeCount = pendingChanges.Count switch
-            {
-                > 1 => $"{pendingChanges.Count} unsaved changes",
-                1 => "1 unsaved change",
-                _ => "unsaved changes"
-            };
 
+    public void DiscardSettings()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        _settings = ModConfig.Copy(_baseline);
+        StateHasChanged();
+    }
+
+    public async Task ReloadSettingsAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        if (HasPendingChanges)
+        {
             var parameters = new DialogParameters<RefreshWarningDialog>
             {
-                { x => x.ChangeList, pendingChanges },
-                { x => x.ButtonText, "Reload Anyway" },
-                { x => x.Color, Color.Secondary }
+                {
+                    x => x.ChangeList, PendingChanges
+                },
+                {
+                    x => x.ButtonText, "Discard and reload"
+                }
             };
+            var dialog = await DialogService.ShowAsync<RefreshWarningDialog>("Discard unsaved settings?", parameters);
+            var answer = await dialog.Result;
+            if (answer is null || answer.Canceled)
+            {
+                return;
+            }
+        }
 
-            var options = new DialogOptions { MaxWidth = MaxWidth.Medium, BackgroundClass = "custom-blur-background" };
+        _isReloading = true;
+        StateHasChanged();
+        try
+        {
+            var result = await ModConfig.ReloadConfig();
+            if (result == ConfigOperationResult.Success)
+            {
+                _settings = ModConfig.Config;
+                _baseline = ModConfig.Copy(_settings);
+                Snackbar.Add("Settings reloaded.", Severity.Success);
+            }
+            else
+            {
+                ShowOperationFailure(result, "reload");
+            }
+        }
+        finally
+        {
+            _isReloading = false;
+            StateHasChanged();
+        }
+    }
 
-            var dialog = await DialogService.ShowAsync<RefreshWarningDialog>($"You have {changeCount}.", parameters, options);
-            var result = await dialog.Result;
+    private void ShowOperationFailure(ConfigOperationResult result, string operation)
+    {
+        Snackbar.Add(
+            result == ConfigOperationResult.ActiveProcess
+                ? "Another settings operation is running."
+                : $"Could not {operation} settings. See the server log for details.",
+            Severity.Warning);
+    }
 
-            if (result is not null && !result.Canceled)
-                await DiscardChangesAndReload();
-
+    public async ValueTask DisposeAsync()
+    {
+        Dispose();
+        if (_profileModule is null)
+        {
             return;
         }
 
         try
         {
-            _isReloading = true;
-            StateHasChanged();
-
-            var result = await ModConfig.ReloadConfig();
-            StateHasChanged();
-
-            switch (result)
-            {
-                case ConfigOperationResult.Success:
-                    Snackbar.Add("Config reloaded successfully.", Severity.Info, cfg => cfg.ShowCloseIcon = false);
-                    _unsavedChanges = false;
-                    pendingChanges.Clear();
-                    break;
-                case ConfigOperationResult.ActiveProcess:
-                    Snackbar.Add("Another process is already running.", Severity.Warning, cfg => cfg.ShowCloseIcon = false);
-                    break;
-                case ConfigOperationResult.Failure:
-                default:
-                    Snackbar.Add("Config failed to reload.", Severity.Error, cfg => cfg.ShowCloseIcon = false);
-                    break;
-            }
+            await _profileModule.InvokeVoidAsync("dispose", _profileNav);
+            await _profileModule.DisposeAsync();
         }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Unexpected error: {ex.Message}", Severity.Error, cfg => cfg.ShowCloseIcon = false);
-        }
-        finally
-        {
-            _isReloading = false;
-            StateHasChanged();
-        }
+        catch (JSDisconnectedException) {}
     }
 
-    private async Task ShowPendingChanges()
+    public void Dispose()
     {
-        var changeCount = pendingChanges.Count switch
-        {
-            > 1 => $"{pendingChanges.Count} changes",
-            1 => "1 change",
-            _ => "changes"
-        };
-        var parameters = new DialogParameters<RefreshWarningDialog>
-            {
-                { x => x.ChangeList, pendingChanges },
-                { x => x.ButtonText, "OK" },
-                { x => x.showCancel, false },
-                { x => x.Color, Color.Default }
-            };
-
-        var options = new DialogOptions() { MaxWidth = MaxWidth.Medium, BackgroundClass = "custom-blur-background" };
-
-        await DialogService.ShowAsync<RefreshWarningDialog>($"You have {changeCount}.", parameters, options);
-    }
-
-    private async Task DiscardChangesAndReload()
-    {
-        var changeCount = pendingChanges.Count switch
-        {
-            > 1 => $"{pendingChanges.Count} changes",
-            1 => "1 change",
-            _ => "changes"
-        };
-
-        try
-        {
-            _isReloading = true;
-            StateHasChanged();
-
-            var result = await ModConfig.ReloadConfig();
-
-            switch (result)
-            {
-                case ConfigOperationResult.Success:
-                    Snackbar.Add($"{changeCount} discarded and config reloaded.", Severity.Warning, cfg => cfg.ShowCloseIcon = false);
-                    pendingChanges.Clear();
-                    _unsavedChanges = false;
-                    break;
-                case ConfigOperationResult.ActiveProcess:
-                    Snackbar.Add("Another process is already running.", Severity.Warning, cfg => cfg.ShowCloseIcon = false);
-                    break;
-                case ConfigOperationResult.Failure:
-                default:
-                    Snackbar.Add("Config failed to reload.", Severity.Error, cfg => cfg.ShowCloseIcon = false);
-                    break;
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Unexpected error: {ex.Message}", Severity.Error, cfg => cfg.ShowCloseIcon = false);
-        }
-        finally
-        {
-            _isReloading = false;
-            StateHasChanged();
-        }
+        _disposed = true;
+        _timer?.Dispose();
+        Tracker.OnProgressionUpdated -= QueueRefresh;
+        Navigation.LocationChanged -= LocationChanged;
     }
 }

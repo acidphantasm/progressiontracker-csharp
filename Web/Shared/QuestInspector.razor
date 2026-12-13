@@ -1,0 +1,124 @@
+<div class="pt-inspector-body" @key="Detail.QuestId">
+    <div style="display:flex;gap:7px;flex-wrap:wrap">
+        <span class="pt-pill @TrackerView.StatusClass(QuestStatus)">
+            <span class="pt-status-dot"></span>
+            @TrackerView.StatusName(QuestStatus)
+        </span>
+        @if (Detail.KappaRequired)
+        {
+            <span class="pt-pill kappa">
+                <MudIcon Icon="@Icons.Material.Outlined.StarBorder"/>
+                Kappa required
+            </span>
+        }
+    </div>
+    <h2>@Detail.QuestName</h2>
+    <div class="pt-inspector-meta">
+        <span>@Detail.TraderName</span>
+        @if (Detail.MinPlayerLevel > 0)
+        {
+            <span>· Level @Detail.MinPlayerLevel</span>
+        }
+    </div>
+    @if (QuestStatus == QuestMapStatus.ReadyToTurnIn)
+    {
+        <p class="pt-quest-ready-note">Required objectives complete. Turn this quest in to its trader.</p>
+    }
+    <section class="pt-inspector-section">
+        <h3>Objectives</h3>
+        @if (Conditions.Count > 0)
+        {
+            <QuestObjectives Conditions="Conditions"/>
+        }
+        else if (Detail.Objectives.Count > 0)
+        {
+            <ul class="pt-objectives">
+                @foreach (var objective in Detail.Objectives)
+                {
+                    <li class="@(QuestStatus == QuestMapStatus.Completed ? "done" : "")">
+                        <MudIcon
+                            Icon="@(QuestStatus == QuestMapStatus.Completed ? Icons.Material.Outlined.CheckCircle : Icons.Material.Outlined.RadioButtonUnchecked)"/>
+                        <div>@objective</div>
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p class="pt-inspector-description">No objective details are available for this quest.</p>
+        }
+    </section>
+    @if (Detail.Rewards.Count > 0)
+    {
+        <section class="pt-inspector-section">
+            <h3>Rewards</h3>
+            <ul class="pt-objectives">
+                @foreach (var reward in Detail.Rewards)
+                {
+                    <li>
+                        <MudIcon Icon="@Icons.Material.Outlined.Redeem"/>
+                        <div>@reward</div>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+    @if (Detail.Prerequisites.Count > 0)
+    {
+        <section class="pt-inspector-section">
+            <h3>
+                Prerequisites
+                <span style="float:right">@Detail.Prerequisites.Count</span>
+            </h3>
+            <div class="pt-quest-links">
+                @foreach (var link in Detail.Prerequisites)
+                {
+                    <button disabled="@(!link.Exists)" @onclick="() => OnNavigate.InvokeAsync(link.QuestId)">
+                        <span>@link.QuestName</span>
+                        <MudIcon Icon="@Icons.Material.Outlined.ArrowBack"/>
+                    </button>
+                }
+            </div>
+        </section>
+    }
+    @if (Detail.Unlocks.Count > 0)
+    {
+        <section class="pt-inspector-section">
+            <h3>
+                Unlocks
+                <span style="float:right">@Detail.Unlocks.Count</span>
+            </h3>
+            <div class="pt-quest-links">
+                @foreach (var link in Detail.Unlocks)
+                {
+                    <button disabled="@(!link.Exists)" @onclick="() => OnNavigate.InvokeAsync(link.QuestId)">
+                        <span>@link.QuestName</span>
+                        <MudIcon Icon="@Icons.Material.Outlined.ArrowForward"/>
+                    </button>
+                }
+            </div>
+        </section>
+    }
+    @if (!string.IsNullOrWhiteSpace(Detail.Description))
+    {
+        <details class="pt-inspector-section">
+            <summary class="pt-text-link">Quest briefing</summary>
+            <p class="pt-inspector-description" style="margin-top:12px">@Detail.Description</p>
+        </details>
+    }
+</div>
+
+@code
+{
+    [Parameter]
+    public QuestDetailInfo Detail { get; set; } = new();
+
+    [Parameter]
+    public QuestMapStatus QuestStatus { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<QuestConditionDisplay> Conditions { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<string> OnNavigate { get; set; }
+}

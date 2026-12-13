@@ -1,0 +1,310 @@
+@page "/progressiontracker/settings"
+@layout MainLayout
+@inherits TrackerPageBase
+@using System.Globalization
+@using ProgressionTracker.Globals
+@using SPTarkov.Server.Core.Utils
+@implements IDisposable
+@inject FileUtil FileUtil
+@inject JsonUtil JsonUtil
+@inject ILogger<Settings> Logger
+
+<PageTitle>Settings · Progression Tracker</PageTitle>
+<PageHeader
+    Title="Settings"
+    Eyebrow="MAKE IT YOURS"
+    Description="Tune the interface and data refreshes. Saved settings apply to all profiles on this server."/>
+<div class="pt-settings-grid">
+    <div>
+        <section class="pt-panel pt-settings-section">
+            <div class="pt-panel-head">
+                <div>
+                    <h2>Appearance</h2>
+                    <p>A calmer view of your progression</p>
+                </div>
+                <MudIcon Icon="@Icons.Material.Outlined.Palette"/>
+            </div>
+            <div class="pt-setting">
+                <div>
+                    <label for="pt-motion">Reduce animations</label>
+                    <p>Keep transitions and map movement instant. Your system’s reduced-motion preference is also
+                        respected.</p>
+                </div>
+                <label class="pt-switch">
+                    <input id="pt-motion" type="checkbox" @bind="Layout.DisableAnimations" disabled="@Layout.IsBusy"/>
+                    <span></span>
+                </label>
+            </div>
+        </section>
+        <section class="pt-panel pt-settings-section">
+            <div class="pt-panel-head">
+                <div>
+                    <h2>Data &amp; refreshes</h2>
+                    <p>Keep inventory and hideout information current</p>
+                </div>
+                <MudIcon Icon="@Icons.Material.Outlined.Sync"/>
+            </div>
+            <div class="pt-panel-body">
+                <label for="pt-interval" style="font-size:12px">
+                    Automatic refresh interval
+                    <strong
+                        style="float:right;color:var(--pt-bronze)">
+                        @((Layout.UpdateTimer / 60d).ToString("0.#", CultureInfo.InvariantCulture)) minutes</strong>
+                </label>
+                <input
+                    id="pt-interval"
+                    class="pt-range"
+                    type="range"
+                    min="300"
+                    max="3600"
+                    step="60"
+                    @bind="Layout.UpdateTimer"
+                    @bind:event="oninput"
+                    disabled="@Layout.IsBusy"/>
+                <div class="pt-range-labels">
+                    <span>5 minutes</span>
+                    <span>60 minutes</span>
+                </div>
+                <p class="pt-note">Quest changes refresh when you accept or complete a quest. Inventory and hideout data
+                    follow this interval; the refresh button at the top checks them immediately.</p>
+            </div>
+            <div class="pt-setting">
+                <div>
+                    <label for="pt-logging">Log refreshes to the console</label>
+                    <p>Show a short message in the SPT server console whenever automatic profile data is refreshed.</p>
+                </div>
+                <label class="pt-switch">
+                    <input id="pt-logging" type="checkbox" @bind="Layout.LogUpdatesInConsole"
+                           disabled="@Layout.IsBusy"/>
+                    <span></span>
+                </label>
+            </div>
+        </section>
+        <section class="pt-panel pt-settings-section">
+            <div class="pt-panel-head">
+                <div>
+                    <h2>Updates</h2>
+                    <p>Choose whether to check for new versions</p>
+                </div>
+                <MudIcon Icon="@Icons.Material.Outlined.SystemUpdateAlt"/>
+            </div>
+            <div class="pt-setting">
+                <div>
+                    <label for="pt-updates">Check for mod updates</label>
+                    <p>Check the project’s release page on GitHub when you visit Settings. Disabled by default.</p>
+                </div>
+                <label class="pt-switch">
+                    <input id="pt-updates" type="checkbox" @bind="Layout.AllowUpdateChecks" disabled="@Layout.IsBusy"/>
+                    <span></span>
+                </label>
+            </div>
+            @if (_updateAvailable)
+            {
+                <div class="pt-panel-body">
+                    <a class="pt-button primary" href="@_downloadUrl" target="_blank" rel="noopener noreferrer">
+                        A new version is available
+                        <MudIcon Icon="@Icons.Material.Outlined.OpenInNew"/>
+                    </a>
+                </div>
+            }
+        </section>
+        <section class="pt-panel">
+            <div class="pt-panel-head">
+                <div>
+                    <h2>Release notes</h2>
+                    <p>Progression Tracker · v@(new ModMetadata().Version)</p>
+                </div>
+                <span class="pt-pill">SPT 4.1</span>
+            </div>
+            @if (_releaseNotesUnavailable)
+            {
+                <div class="pt-panel-body">
+                    <p class="pt-inspector-description">Release notes are currently unavailable.</p>
+                </div>
+            }
+            @foreach (var release in FilteredReleases)
+            {
+                <details class="pt-release">
+                    <summary>
+                        <span class="pt-release-version">
+                            Version @release.Version
+                            @if (release.IsLatest)
+                            {
+                                <span class="pt-pill kappa">Latest</span>
+                            }
+                        </span>
+                        <small>@release.ReleaseDate</small>
+                    </summary>
+                    @foreach (var group in ReleaseGroups(release))
+                    {
+                        if (group.Entries?.Count > 0)
+                        {
+                            <h4>@group.Title</h4>
+                            <ul>
+                                @foreach (var entry in group.Entries)
+                                {
+                                    <li>@entry</li>
+                                }
+                            </ul>
+                        }
+                    }
+                </details>
+            }
+        </section>
+    </div>
+    <aside class="pt-settings-aside">
+        <div class="pt-panel">
+            <div class="pt-panel-head">
+                <h2>Your changes</h2>
+                <span
+                    class="pt-pill @(Layout.HasPendingChanges ? "inprogress" : "completed")">@(Layout.HasPendingChanges ? "Unsaved" : "Up to date")</span>
+            </div>
+            <div class="pt-panel-body">
+                @if (Layout.HasPendingChanges)
+                {
+                    <p>@Layout.PendingChanges.Count setting@(Layout.PendingChanges.Count == 1 ? "" : "s") ready to
+                        save.</p>
+                    <ul class="pt-pending-list">
+                        @foreach (var change in Layout.PendingChanges)
+                        {
+                            <li>@change</li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p>No pending changes. Your settings are saved on the server.</p>
+                }
+                <button
+                    class="pt-button primary"
+                    @onclick="Layout.SaveSettingsAsync"
+                    disabled="@(Layout.IsBusy || !Layout.HasPendingChanges)">
+                    <MudIcon Icon="@Icons.Material.Outlined.Save"/>
+                    @(Layout.IsBusy ? "Working…" : "Save settings")
+                </button>
+                <button
+                    class="pt-button ghost"
+                    @onclick="Layout.DiscardSettings"
+                    disabled="@(Layout.IsBusy || !Layout.HasPendingChanges)">Discard changes
+                </button>
+                <p>Changes remain in this browser until saved. You can move between pages without losing your draft.</p>
+            </div>
+            <div class="pt-settings-actions">
+                <button
+                    class="pt-text-link"
+                    style="border:0;background:none"
+                    @onclick="Layout.ReloadSettingsAsync"
+                    disabled="@Layout.IsBusy">
+                    <MudIcon Icon="@Icons.Material.Outlined.Refresh"/>
+                    Reload from server
+                </button>
+            </div>
+        </div>
+        <p class="pt-note">The active profile is remembered in the page address. Share a link to open the same profile
+            and quest.</p>
+    </aside>
+</div>
+@if (Layout.HasPendingChanges)
+{
+    <div class="pt-mobile-settings-actions">
+        <span>@Layout.PendingChanges.Count unsaved change@(Layout.PendingChanges.Count == 1 ? "" : "s")</span>
+        <button class="pt-button primary" disabled="@Layout.IsBusy" @onclick="Layout.SaveSettingsAsync">Save changes
+        </button>
+    </div>
+}
+
+@code
+{
+    private static readonly HttpClient UpdateClient = CreateUpdateClient();
+    private readonly CancellationTokenSource _lifetime = new();
+    private List<ReleaseNote>? _releaseNotes;
+
+    private List<ReleaseNote> FilteredReleases
+    {
+        get
+        {
+            return _releaseNotes ?? [];
+        }
+    }
+
+    private bool _releaseNotesUnavailable;
+    private bool _checkedForUpdate;
+    private bool _updateAvailable;
+    private string _downloadUrl = "https://github.com/acidphantasm/progressiontracker-csharp/releases";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var path = Path.Combine(ModConfig.ModPath, "wwwroot/files/ReleaseNotes.json");
+            var text = await FileUtil.ReadFileAsync(path);
+            _releaseNotes = JsonUtil.Deserialize<List<ReleaseNote>>(text) ?? [];
+        }
+        catch (Exception ex)
+        {
+            _releaseNotesUnavailable = true;
+            Logger.LogWarning(ex, "Could not load Progression Tracker release notes.");
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Layout.AllowUpdateChecks)
+        {
+            _checkedForUpdate = false;
+            _updateAvailable = false;
+            return;
+        }
+
+        if (_checkedForUpdate)
+        {
+            return;
+        }
+
+        _checkedForUpdate = true;
+        try
+        {
+            var release = await UpdateClient.GetFromJsonAsync<ReleaseInformation>("https://api.github.com/repos/acidphantasm/progressiontracker-csharp/releases/latest", _lifetime.Token);
+            if (release is null || !Layout.AllowUpdateChecks || _lifetime.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _updateAvailable = release.IsNewerThan(new ModMetadata().Version);
+            _downloadUrl = release.GetDownloadUrl();
+        }
+        catch (OperationCanceledException) {}
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "Progression Tracker update check unavailable.");
+        }
+    }
+
+    private static IEnumerable<(string Title, List<string>? Entries)> ReleaseGroups(ReleaseNote release)
+    {
+        return
+        [
+            ("New features", release.NewFeatures),
+            ("Changes", release.Changes),
+            ("Bug fixes", release.BugFixes),
+            ("Known issues", release.KnownIssues)
+        ];
+    }
+
+    private static HttpClient CreateUpdateClient()
+    {
+        var client = new HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(10)
+        };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ProgressionTracker/1.1.0");
+        client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+        return client;
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

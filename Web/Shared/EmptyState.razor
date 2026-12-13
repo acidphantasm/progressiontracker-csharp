@@ -1,0 +1,23 @@
+<div class="pt-empty" role="status">
+    <span class="pt-empty-icon">
+        <MudIcon Icon="@Icon"/>
+    </span>
+    <h3>@Title</h3>
+    <p>@Description</p>
+    @ChildContent
+</div>
+
+@code
+{
+    [Parameter]
+    public string Icon { get; set; } = Icons.Material.Outlined.Inventory2;
+
+    [Parameter]
+    public string Title { get; set; } = "No profiles yet";
+
+    [Parameter]
+    public string Description { get; set; } = "Create a profile in SPT, then refresh your data.";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

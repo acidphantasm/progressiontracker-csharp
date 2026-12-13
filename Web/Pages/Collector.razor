@@ -1,314 +1,205 @@
-﻿@page "/progressiontracker/collector"
+@page "/progressiontracker/collector"
 @layout MainLayout
+@inherits TrackerPageBase
 
-@using ProgressionTracker.Models
-@using ProgressionTracker.Web.Shared
-@using Color = MudBlazor.Color
-
-@inject ProgressionTrackerOnLoad ProgressionTrackerOnLoad;
-
-<MudMainContent Style="height: 100vh">
-    <MudContainer>
-        
-        <MudPaper Class="pa-3" Style="background-color: #2A0D12;">
-            <MudStack AlignItems="AlignItems.Center">
-                <MudText Typo="Typo.h2">Collector</MudText>
-                <MudText Typo="Typo.caption">@($"Quests Last Updated: {FormatShort(ProgressionTrackerOnLoad.LastUpdateCheckCollectorQuests)} ago")</MudText>
-                <MudText Typo="Typo.caption">@($"Items Last Updated: {FormatShort(ProgressionTrackerOnLoad.LastUpdateCheck)} ago")</MudText>
-            </MudStack>
-        </MudPaper>
-
-        @foreach (var (currentProfileId, currentProfileName) in ProgressionTrackerOnLoad.ProfilesIdToName.Where(kvp => string.IsNullOrWhiteSpace(localSearchText) || kvp.Value.Contains(localSearchText, StringComparison.OrdinalIgnoreCase)))
+<PageTitle>Collector · Progression Tracker</PageTitle>
+<PageHeader
+    Title="Collector"
+    Eyebrow="THE FINAL HAND-IN"
+    Description="Track the quests and collectibles standing between this profile and Kappa.">
+    <Actions>
+        <a class="pt-button ghost" href="@Layout.QuestLink("5c51aac186f77432ea65c552")">
+            <MudIcon Icon="@Icons.Material.Outlined.AccountTree"/>
+            Find in quest atlas
+        </a>
+    </Actions>
+</PageHeader>
+@if (!HasProfile)
+{
+    <div class="pt-panel">
+        <EmptyState/>
+    </div>
+}
+else
+{
+    var items = Data.ProfileCollectorItemsCollected.GetValueOrDefault(ProfileId) ?? new Dictionary<string, bool>();
+    var handedIn = Data.ProfileCollectorItemsCompleted.GetValueOrDefault(ProfileId) ?? new Dictionary<string, bool>();
+    var quests = Data.ProfileCollectorQuestsCompletedStatus.GetValueOrDefault(ProfileId) ?? new Dictionary<string, bool>();
+    var obtained = items.Count(i => i.Value);
+    var completed = quests.Count(i => i.Value);
+    var active = Data.ProfileCollectorQuestsInProgressStatus.GetValueOrDefault(ProfileId)?.Count(i => i.Value) ?? 0;
+    <div class="pt-stats">
+        <StatCard
+            Label="Required quests"
+            Value="@completed.ToString()"
+            Of="@Tracker.RequiredCollectorQuests.Count.ToString()"
+            Detail="@($"{Math.Max(0, Tracker.RequiredCollectorQuests.Count - completed)} remaining")"
+            Current="completed"
+            Total="Tracker.RequiredCollectorQuests.Count"
+            Icon="@Icons.Material.Outlined.TaskAlt"/>
+        <StatCard
+            Label="Collectibles obtained"
+            Value="@obtained.ToString()"
+            Of="@Tracker.RequiredCollectorItems.Count.ToString()"
+            Detail="Inventory and completed hand-ins"
+            Current="obtained"
+            Total="Tracker.RequiredCollectorItems.Count"
+            Tone="green"
+            Icon="@Icons.Material.Outlined.Inventory2"/>
+        <StatCard
+            Label="Quests in progress"
+            Value="@active.ToString()"
+            Detail="Active Collector prerequisites"
+            Icon="@Icons.Material.Outlined.PlayCircle"/>
+        <StatCard
+            Label="Items still needed"
+            Value="@Math.Max(0, Tracker.RequiredCollectorItems.Count - obtained).ToString()"
+            Detail="Keep these on your next loot run"
+            Icon="@Icons.Material.Outlined.Search"/>
+    </div>
+    <div class="pt-toolbar">
+        <div class="pt-tabs" role="tablist" aria-label="Collector views">
+            <button
+                class="@(_showTasks ? "" : "active")"
+                role="tab"
+                aria-selected="@((!_showTasks).ToString().ToLowerInvariant())"
+                @onclick="() => _showTasks = false">
+                <MudIcon Icon="@Icons.Material.Outlined.Inventory2"/>
+                Collectibles
+            </button>
+            <button
+                class="@(_showTasks ? "active" : "")"
+                role="tab"
+                aria-selected="@_showTasks.ToString().ToLowerInvariant()"
+                @onclick="() => _showTasks = true">
+                <MudIcon Icon="@Icons.Material.Outlined.Checklist"/>
+                Required quests
+            </button>
+        </div>
+        <span class="pt-toolbar-spacer"></span>
+        <label class="pt-search">
+            <MudIcon Icon="@Icons.Material.Outlined.Search"/>
+            <input
+                type="search"
+                aria-label="Search Collector requirements"
+                placeholder="@(_showTasks ? "Search quests…" : "Search collectibles…")"
+                @bind="_query"
+                @bind:event="oninput"/>
+        </label>
+        <label class="pt-check">
+            <input type="checkbox" @bind="_onlyMissing"/>
+            Only remaining
+        </label>
+    </div>
+    if (!_showTasks)
+    {
+        var filtered = Tracker.RequiredCollectorItems
+            .Where(i => (!_onlyMissing || !items.GetValueOrDefault(i.Key))
+                        && i.Value.Contains(_query, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(i => items.GetValueOrDefault(i.Key))
+            .ThenBy(i => i.Value, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        <div class="pt-result-count">@filtered.Count collectible@(filtered.Count == 1 ? "" : "s") · @ProfileName</div>
+        if (filtered.Count == 0)
         {
-            var currentQuestCompleted = GetCompletedQuestCount(currentProfileId);
-            var currentQuestInProgress = GetInProgressQuestCount(currentProfileId);
-            var bufferQuestValue = currentQuestInProgress + currentQuestCompleted;
-            var maxQuestValue = GetCollectorQuestMaxCount();
-            var remainingQuests = maxQuestValue - currentQuestCompleted;
+            <div class="pt-panel">
+                <EmptyState
+                    Title="Nothing left in this view"
+                    Description="Try another search or show all collectibles."
+                    Icon="@Icons.Material.Outlined.CheckCircle"/>
+            </div>
+        }
 
-            var currentItemsObtained = GetCompletedItemCount(currentProfileId);
-            var maxItemValue = GetCollectorItemMaxCount();
-            var remainingItems = maxItemValue - currentItemsObtained;
-
-            <MudPaper Class="ma-4" Elevation="3">
-                <MudPaper Class="pa-3" Style="background-color: #2A0D12;">
-                    <MudText Typo="Typo.h6" Align="Align.Left">@currentProfileName</MudText>
-                </MudPaper>
-
-                <MudStack Spacing="2" Class="pa-3">
-                    <div class="d-flex align-items-center">
-                        <MudTooltip Color="Color.Primary" Placement="Placement.Left" Arrow="true">
-                            <ChildContent>
-                                <MudText Class="me-4" Style="width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                    Quest Status
-                                </MudText>
-                            </ChildContent>
-                            <TooltipContent>
-                                <MudStack Spacing="1">
-                                    <MudText Typo="Typo.caption">Quests In Progress: @currentQuestInProgress</MudText>
-                                    <MudText Typo="Typo.caption">Quests Completed: @currentQuestCompleted</MudText>
-                                    <MudText Typo="Typo.caption">Quests Remaining: @remainingQuests</MudText>
-                                </MudStack>
-                            </TooltipContent>
-                        </MudTooltip>
-
-                        <div class="flex-grow-1 me-2" style="min-width: 0;">
-                            <MudProgressLinear Value="@currentQuestCompleted"
-                                               Buffer="true"
-                                               BufferValue="@bufferQuestValue"
-                                               Min="0"
-                                               Max="@maxQuestValue"
-                                               Color="Color.Secondary"
-                                               Size="Size.Large"
-                                               Class="static-progress"
-                                               Style="height: 24px;"/>
-                        </div>
-
-                        <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="progress-text" style="white-space: nowrap; min-width: 75px">
-                            <b>@currentQuestCompleted / @maxQuestValue</b>
-                        </MudText>
-                    </div>
-                    
-                    @if (currentQuestInProgress > 0)
+        <div class="pt-item-grid">
+            @foreach (var (id, name) in filtered)
+            {
+                var done = items.GetValueOrDefault(id);
+                <article class="pt-collectible @(done ? "obtained" : "")" @key="id">
+                    @if (done)
                     {
-                        <MudExpansionPanels>
-                            <MudExpansionPanel Text="In-Progress Quests (Click to expand)" Expanded="false">
-                                <MudStack Spacing="2" Class="ml-2 mt-2 mb-2">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center"  Spacing="1">
-                                        <MudIcon Color="Color.Success" Icon="@Icons.Material.Filled.Error"/>
-                                        <MudText Typo="Typo.body2">Some conditions may not be tracked properly, this is based on how SPT handles condition tracking.</MudText>
-                                        <MudIcon Color="Color.Success" Icon="@Icons.Material.Filled.Error"/>
-                                    </MudStack>
-                                    <MudText Typo="Typo.body2" Align="Align.Center">Confirm your own task status in game.</MudText>
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="1">
-                                        <MudIcon Color="Color.Success" Icon="@Icons.Material.Filled.Error"/>
-                                        <MudText Typo="Typo.body2">Take it with a grain of salt, it's mainly so you can quickly see what tasks are needed.</MudText>
-                                        <MudIcon Color="Color.Success" Icon="@Icons.Material.Filled.Error"/>
-                                    </MudStack>
-                                    <MudDivider/>
-                                    @foreach (var quest in GetActiveQuestDisplayData(currentProfileId))
-                                    {
-                                        <MudExpansionPanels>
-                                            <MudExpansionPanel Text="@quest.QuestName" Expanded="true">
-                                                <MudStack Class="ml-2 mt-2 mb-2" Spacing="1">
-                                                    @foreach (var cond in quest.Conditions)
-                                                    {
-                                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                                            <MudIcon Color="@(cond.Completed ? Color.Success : Color.Error)" Icon="@(cond.Completed ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Cancel)"/>
-                                                            <MudText Typo="Typo.body2">@cond.Text</MudText>
-                                                        </MudStack>
-                                                    }
-                                                </MudStack>
-                                            </MudExpansionPanel>
-                                        </MudExpansionPanels>
-                                    }
-                                </MudStack>
-                            </MudExpansionPanel>
-                        </MudExpansionPanels>
+                        <span class="pt-item-check">
+                            <MudIcon Icon="@Icons.Material.Outlined.CheckCircle"/>
+                        </span>
                     }
+                    <AssetIcon Id="@id" Alt="@name"/>
+                    <strong>@name</strong>
+                    <span
+                        class="pt-pill @(done ? "completed" : "locked")">@(handedIn.GetValueOrDefault(id) ? "Completed" : done ? "Obtained" : "Still needed")</span>
+                </article>
+            }
+        </div>
+    }
+    else
+    {
+        var filtered = Tracker.RequiredCollectorQuests
+            .Where(q => (!_onlyMissing || !quests.GetValueOrDefault(q.Key))
+                        && q.Value.Contains(_query, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(q => TrackerView.ActivityOrder(RequiredStatus(q.Key)))
+            .ThenBy(q => q.Value, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        <div class="pt-result-count">@filtered.Count required
+            quest@(filtered.Count == 1 ? "" : "s") · @ProfileName</div>
+        if (filtered.Count == 0)
+        {
+            <div class="pt-panel">
+                <EmptyState Title="No matching quests"
+                            Description="Try another search or show completed requirements."/>
+            </div>
+        }
 
-                    <div class="d-flex align-items-center">
-                        <MudTooltip Color="Color.Primary" Placement="Placement.Left" Arrow="true">
-                            <ChildContent>
-                                <MudText Class="me-4" Style="width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                    Item Status
-                                </MudText>
-                            </ChildContent>
-                            <TooltipContent>
-                                <MudStack Spacing="1">
-                                    <MudText Typo="Typo.caption">Items Obtained: @currentItemsObtained</MudText>
-                                    <MudText Typo="Typo.caption">Items Remaining: @remainingItems</MudText>
-                                </MudStack>
-                            </TooltipContent>
-                        </MudTooltip>
-
-                        <div class="flex-grow-1 me-2" style="min-width: 0;">
-                            <MudProgressLinear Value="@currentItemsObtained"
-                                               Min="0"
-                                               Max="@maxItemValue"
-                                               Color="Color.Secondary"
-                                               Size="Size.Large"
-                                               Class="static-progress"
-                                               Style="height: 24px;"/>
-                        </div>
-                        <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="progress-text" style="white-space: nowrap; min-width: 75px"><b>@currentItemsObtained / @maxItemValue</b></MudText>
+        foreach (var (id, name) in filtered)
+        {
+            var status = RequiredStatus(id);
+            var conditions = Conditions(id);
+            var trader = Tracker.QuestGraph.GetValueOrDefault(id)?.TraderId ?? "";
+            <details class="pt-task" @key="id">
+                <summary>
+                    <AssetIcon Category="traders" Id="@trader" Alt=""/>
+                    <div class="pt-task-title">
+                        <strong>@name</strong>
+                        <small>@Tracker.GetTraderName(trader)@(conditions.Count > 0 ? $" · {conditions.Count(c => c.Completed)} / {conditions.Count} objectives" : "")</small>
                     </div>
-
-                    <MudGrid Justify="Justify.FlexStart">
-                        @foreach (var (itemId, obtained) in ProgressionTrackerOnLoad.ProfileCollectorItemsCollected[currentProfileId])
-                        {
-                            if (!ProgressionTrackerOnLoad.RequiredCollectorItems.TryGetValue(itemId, out var itemName)) itemName = "??";
-                            <MudItem xs="1">
-                                <MudPaper Class="d-flex flex-column align-center justify-center p-1" Elevation="0">
-                                    <img src="@GetItemImageUrl(itemId)"
-                                         alt="@itemName"
-                                         title="@itemName"
-                                         style="
-                                             width: 48px;
-                                             height: 48px;
-                                             object-fit: contain;
-                                             border: @(obtained ? "2px solid green" : "2px solid gray");
-                                             opacity: @(obtained ? "1" : "0.4");
-                                             border-radius: 4px;"/>
-                                    <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">@itemName</MudText>
-                                </MudPaper>
-                            </MudItem>
-                        }
-                    </MudGrid>
-
-                </MudStack>
-            </MudPaper>
-        }
-        <div style="height: 100px;"></div>
-    </MudContainer>
-</MudMainContent>
-
-<style>
-    .static-progress .mud-progress-linear-bar-buffer {
-        background-image: none;
-        transition: none !important;
-        animation: none !important;
-    }
-    .static-progress .mud-progress-linear-bar {
-        background-color: #907B6B25;
-        background-image: none;
-        transition: none !important;
-        animation: none !important;
-    }
-    .static-progress .mud-progress-linear-bar:first-child {
-        background-size: 10px 10px;
-        background-image: none !important;
-        background-position: 0 -23px;
-    }
-</style>
-
-@code {
-    private System.Timers.Timer? _refreshTimer;
-    private string localSearchText = "";
-    protected override void OnInitialized()
-    {
-        _refreshTimer = new System.Timers.Timer(30000);
-        _refreshTimer.Elapsed += (sender, args) =>
-        {
-            InvokeAsync(StateHasChanged);
-        };
-        _refreshTimer.AutoReset = true;
-        _refreshTimer.Start();
-        
-        localSearchText = MainLayout.ProfileSearch;
-        ProgressionTrackerOnLoad.OnProgressionUpdated += RefreshUi;
-        MainLayout.OnSearchChanged += HandleSearchChanged;
-    }
-    
-    private void HandleSearchChanged(string newSearch)
-    {
-        localSearchText = newSearch;
-        RefreshUi();
-    }
-    
-    private void RefreshUi()
-    {
-        InvokeAsync(StateHasChanged);
-    }
-    
-    private double GetCollectorQuestMaxCount()
-    {
-        return ProgressionTrackerOnLoad.RequiredCollectorQuests.Count;
-    }
-
-    private double GetCompletedQuestCount(string profileId)
-    {
-        if (!ProgressionTrackerOnLoad.ProfileCollectorQuestsCompletedStatus.TryGetValue(profileId, out var questsDictionary))
-        {
-            return 0;
+                    <span class="pt-pill @TrackerView.StatusClass(status)">
+                        <span class="pt-status-dot"></span>
+                        @TrackerView.StatusName(status)
+                    </span>
+                </summary>
+                <div class="pt-task-content">
+                    @if (conditions.Count > 0)
+                    {
+                        <QuestObjectives Conditions="conditions"/>
+                    }
+                    else
+                    {
+                        <p class="pt-inspector-description">@(status == QuestMapStatus.Completed ? "This prerequisite is complete." : "Accept this quest in game to start tracking its objectives.")</p>
+                    }
+                    <a class="pt-text-link" style="margin-top:18px" href="@Layout.QuestLink(id)">
+                        View requirements and unlocks
+                        <span aria-hidden="true">↗</span>
+                    </a>
+                </div>
+            </details>
         }
 
-        var completedCount = 0;
-        foreach (var quest in questsDictionary)
-        {
-            if (quest.Value)
-            {
-                completedCount++;
-            }
-        }
-
-        return completedCount;
+        <p class="pt-note">Objective progress follows the counters available in SPT. Some objectives only update after a
+            raid; use the in-game quest log to confirm them.</p>
     }
+}
 
-    private double GetInProgressQuestCount(string profileId)
+@code
+{
+    private bool _showTasks;
+    private bool _onlyMissing;
+    private string _query = "";
+
+    private QuestMapStatus RequiredStatus(string id)
     {
-        if (!ProgressionTrackerOnLoad.ProfileCollectorQuestsInProgressStatus.TryGetValue(profileId, out var questsDictionary))
-        {
-            return 0;
-        }
-
-        var completedCount = 0;
-        foreach (var quest in questsDictionary)
-        {
-            if (quest.Value)
-            {
-                completedCount++;
-            }
-        }
-
-        return completedCount;
-    }
-
-    private List<QuestDisplayInfo> GetActiveQuestDisplayData(string profileId)
-    {
-        var result = new List<QuestDisplayInfo>();
-
-        if (!ProgressionTrackerOnLoad.ProfileCollectorQuestsInProgressStatus.TryGetValue(profileId, out var questsDictionary))
-            return result;
-
-        if (!ProgressionTrackerOnLoad.CollectorInProgressDisplay.TryGetValue(profileId, out var questDisplayInfo))
-            return result;
-
-        return questDisplayInfo;
-    }
-    
-    private double GetCollectorItemMaxCount()
-    {
-        return ProgressionTrackerOnLoad.RequiredCollectorItems.Count;
-    }
-
-    private double GetCompletedItemCount(string profileId)
-    {
-        if (!ProgressionTrackerOnLoad.ProfileCollectorItemsCollected.TryGetValue(profileId, out var itemDictionary))
-        {
-            return 0;
-        }
-
-        var completedCount = 0;
-        foreach (var item in itemDictionary)
-        {
-            if (item.Value)
-            {
-                completedCount++;
-            }
-        }
-
-        return completedCount;
-    }
-    
-    private string GetItemImageUrl(string itemId)
-    {
-        return $"/acidphantasm-progressiontracker/images/items/{itemId}.webp";
-    }
-    
-    private static string FormatShort(DateTime timestamp)
-    {
-        var span = DateTime.UtcNow - timestamp.ToUniversalTime();
-
-        if (span.TotalSeconds < 60)
-            return $"{(int)span.TotalSeconds}s";
-
-        if (span.TotalMinutes < 60)
-            return $"{(int)span.TotalMinutes}m {(int)span.Seconds}s";
-
-        if (span.TotalHours < 24)
-            return $"{(int)span.TotalHours}h {(int)span.Minutes}m";
-
-        return $"{(int)span.TotalDays}d {(int)span.Hours}h";
+        return Data.ProfileCollectorQuestsCompletedStatus.GetValueOrDefault(ProfileId)?.GetValueOrDefault(id) == true
+            ? QuestMapStatus.Completed
+            : TrackerView.IsActive(Status(id))
+                ? Status(id)
+                : Data.ProfileCollectorQuestsInProgressStatus.GetValueOrDefault(ProfileId)?.GetValueOrDefault(id) == true
+                    ? QuestMapStatus.InProgress
+                    : Status(id);
     }
 }

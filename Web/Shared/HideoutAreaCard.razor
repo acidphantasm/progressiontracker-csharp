@@ -1,0 +1,167 @@
+@using SPTarkov.Server.Core.Models.Enums.Hideout
+@inject ProgressionTrackerOnLoad Tracker
+
+@{
+    var construction = Progress.AreasInConstruction.GetValueOrDefault(Area);
+    var ready = TrackerView.Ready(Progress, Area, Loyalty);
+    var total = TrackerView.Requirements(Progress, Area);
+    var met = TrackerView.MetRequirements(Progress, Area, Loyalty);
+}
+<article class="pt-area @(construction is not null ? "building" : ready ? "ready" : "")">
+    <div class="pt-area-header">
+        <span class="pt-row-icon">
+            <MudIcon
+                Icon="@(construction is not null ? Icons.Material.Outlined.Construction : Icons.Material.Outlined.Cottage)"/>
+        </span>
+        <div>
+            <h2>@Tracker.GetHideoutAreaName(Area)</h2>
+            <p>@(Progress.TargetLevels.TryGetValue(Area, out var target) ? $"Level {Progress.CurrentLevels.GetValueOrDefault(Area)} → {target}" : "Next upgrade")</p>
+        </div>
+        <span
+            class="pt-pill @(construction is not null ? "building" : ready ? "ready" : "locked")">@(construction is not null ? "Building" : ready ? "Ready to build" : "Blocked")</span>
+    </div>
+    <div class="pt-area-body">
+        @if (construction is not null)
+        {
+            <div class="pt-area-readiness">
+                <span>@TrackerView.Remaining(construction.CompleteTime)</span>
+                <span>@ConstructionPercent(construction).ToString("0")%</span>
+            </div>
+            <ProgressMeter Value="@ConstructionPercent(construction)" Total="100" Tone="amber"
+                           Label="Construction progress"/>
+            <p class="pt-note">@(construction.CompleteTime <= DateTime.UtcNow ? "Your upgrade is ready. Open the hideout in game to install it." : "Construction is underway. Check back here for the remaining time.")</p>
+        }
+        else
+        {
+            <div class="pt-area-readiness">
+                <span>@met of @total requirements met</span>
+                <span>@TrackerView.Percent(met, total == 0 ? 1 : total).ToString("0")%</span>
+            </div>
+            <ProgressMeter
+                Value="@(total == 0 ? 1 : met)"
+                Total="@Math.Max(1, total)"
+                Tone="@(ready ? "green" : "bronze")"
+                Label="Upgrade readiness"/>
+            if (ready)
+            {
+                <div class="pt-blockers">
+                    <span class="pt-pill ready">
+                        <MudIcon Icon="@Icons.Material.Outlined.CheckCircle"/>
+                        All requirements met
+                    </span>
+                </div>
+            }
+            else
+            {
+                <div class="pt-blockers">
+                    @if (Items.Count(i => !i.Complete) > 0)
+                    {
+                        <span class="pt-pill">@Items.Count(i => !i.Complete) item requirements</span>
+                    }
+                    @if (Progress.SkillsNeededByArea.GetValueOrDefault(Area)?.Any(s => s.CurrentLevel < s.RequiredLevel) == true)
+                    {
+                        <span class="pt-pill">Skill levels</span>
+                    }
+                    @if (Progress.AreasNeededByArea.GetValueOrDefault(Area)?.Any(a => a.Value.currentLevel < a.Value.requiredLevel) == true)
+                    {
+                        <span class="pt-pill">Other areas</span>
+                    }
+                    @if (Progress.TraderLoyaltyNeededByArea.GetValueOrDefault(Area)?.Any(t => Loyalty.GetValueOrDefault(t.Key) < (t.Value ?? 0)) == true)
+                    {
+                        <span class="pt-pill">Trader loyalty</span>
+                    }
+                </div>
+            }
+
+            <details class="pt-requirements">
+                <summary>View @total requirements</summary>
+                @foreach (var item in Items.OrderBy(i => i.Complete).ThenBy(i => i.ItemName, StringComparer.OrdinalIgnoreCase))
+                {
+                    <div class="pt-requirement-row @(item.Complete ? "done" : "")">
+                        <AssetIcon Id="@item.TemplateId" Alt=""/>
+                        <div>
+                            @item.ItemName
+                            @if (item.RequiresFoundInRaid)
+                            {
+                                <small>Found in raid</small>
+                            }
+                        </div>
+                        <span class="pt-amount">@item.CountOwned / @(item.CountNeeded ?? 0)</span>
+                        <MudIcon
+                            Icon="@(item.Complete ? Icons.Material.Outlined.CheckCircle : Icons.Material.Outlined.RadioButtonUnchecked)"/>
+                    </div>
+                }
+                @foreach (var skill in Progress.SkillsNeededByArea.GetValueOrDefault(Area) ?? [])
+                {
+                    <div class="pt-requirement-row @(skill.CurrentLevel >= skill.RequiredLevel ? "done" : "")">
+                        <span class="pt-row-icon">
+                            <MudIcon Icon="@Icons.Material.Outlined.FitnessCenter"/>
+                        </span>
+                        <div>
+                            @skill.Name
+                            <small>Skill level</small>
+                        </div>
+                        <span
+                            class="pt-amount">@TrackerView.Number(skill.CurrentLevel) / @TrackerView.Number(skill.RequiredLevel)</span>
+                    </div>
+                }
+                @foreach (var (id, level) in Progress.TraderLoyaltyNeededByArea.GetValueOrDefault(Area) ?? new Dictionary<string, int?>())
+                {
+                    <div class="pt-requirement-row @(Loyalty.GetValueOrDefault(id) >= (level ?? 0) ? "done" : "")">
+                        <AssetIcon Category="traders" Id="@id" Alt=""/>
+                        <div>
+                            @Tracker.GetTraderName(id)
+                            <small>Loyalty level</small>
+                        </div>
+                        <span class="pt-amount">LL @Loyalty.GetValueOrDefault(id) / @(level ?? 0)</span>
+                    </div>
+                }
+                @foreach (var (area, levels) in Progress.AreasNeededByArea.GetValueOrDefault(Area) ?? new Dictionary<HideoutAreas, (int currentLevel, int requiredLevel)>())
+                {
+                    <div class="pt-requirement-row @(levels.currentLevel >= levels.requiredLevel ? "done" : "")">
+                        <span class="pt-row-icon">
+                            <MudIcon Icon="@Icons.Material.Outlined.Cottage"/>
+                        </span>
+                        <div>
+                            @Tracker.GetHideoutAreaName(area)
+                            <small>Area level</small>
+                        </div>
+                        <span class="pt-amount">@levels.currentLevel / @levels.requiredLevel</span>
+                    </div>
+                }
+            </details>
+        }
+    </div>
+</article>
+
+@code
+{
+    [Parameter]
+    public ProfileHideoutProgress Progress { get; set; } = new();
+
+    [Parameter]
+    public HideoutAreas Area { get; set; }
+
+    [Parameter]
+    public IReadOnlyDictionary<string, int> Loyalty { get; set; } = new Dictionary<string, int>();
+
+    private List<HideoutItemRequirement> Items
+    {
+        get
+        {
+            return Progress.ItemsNeededByArea.GetValueOrDefault(Area) ?? [];
+        }
+    }
+
+    private static double ConstructionPercent(AreaConstructionProgress construction)
+    {
+        return construction.CompleteTime <= DateTime.UtcNow
+            ? 100
+            : construction.TotalConstructionTime is > 0
+                ? Math.Clamp(
+                    100 * (1 - (construction.CompleteTime - DateTime.UtcNow).TotalSeconds / construction.TotalConstructionTime.Value),
+                    0,
+                    100)
+                : 0;
+    }
+}

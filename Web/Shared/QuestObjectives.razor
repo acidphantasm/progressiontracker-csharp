@@ -1,0 +1,60 @@
+@{
+    var summary = QuestObjectiveSummary.From(Conditions);
+}
+@if (summary.Total > 0)
+{
+    <div class="pt-objective-summary">
+        <span>@summary.Completed of @summary.Total objectives complete</span>
+        <ProgressMeter Value="summary.Progress" Total="summary.Total" Tone="green" Label="Quest objective progress"/>
+    </div>
+}
+<ul class="pt-objectives">
+    @foreach (var condition in Conditions)
+    {
+        var state = "";
+        if (condition.Completed)
+        {
+            state = "Completed";
+        }
+        else if (condition.Current is > 0)
+        {
+            state = "In progress";
+        }
+
+        if (condition.IsOptional)
+        {
+            state = string.IsNullOrEmpty(state) ? "Optional" : $"Optional · {state}";
+        }
+
+        <li class="@(condition.Completed ? "done" : "")">
+            <MudIcon
+                Icon="@(condition.Completed ? Icons.Material.Outlined.CheckCircle : Icons.Material.Outlined.RadioButtonUnchecked)"/>
+            <div>
+                <span>@condition.Text</span>
+                @if (!string.IsNullOrEmpty(state))
+                {
+                    <small class="pt-objective-state">@state</small>
+                }
+                @if (condition.Current.HasValue && condition.Required > 1)
+                {
+                    <ProgressMeter
+                        Value="condition.Current.Value"
+                        Total="condition.Required"
+                        Tone="@(condition.Completed ? "green" : "amber")"
+                        Label="@condition.Text"/>
+                }
+            </div>
+            @if (condition.Current.HasValue)
+            {
+                <span
+                    class="pt-objective-count">@TrackerView.Number(condition.Current.Value) / @TrackerView.Number(condition.Required)</span>
+            }
+        </li>
+    }
+</ul>
+
+@code
+{
+    [Parameter]
+    public IReadOnlyList<QuestConditionDisplay> Conditions { get; set; } = [];
+}

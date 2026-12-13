@@ -1,6 +1,7 @@
-﻿using System.Text.Json.Serialization;
+﻿namespace ProgressionTracker.Models;
 
-namespace ProgressionTracker.Models;
+using System.Text.Json.Serialization;
+using SemanticVersioning;
 
 public class ReleaseInformation
 {
@@ -12,4 +13,16 @@ public class ReleaseInformation
 
     [JsonPropertyName("published_at")]
     public required DateTime ReleaseDate { get; init; }
+
+    public bool IsNewerThan(Version current)
+    {
+        return new Version(Version.TrimStart('v', 'V')) > current;
+    }
+
+    public string GetDownloadUrl()
+    {
+        return Uri.TryCreate(DownloadUrl, UriKind.Absolute, out var url) && url.Scheme == "https" && url.Host == "github.com"
+            ? url.AbsoluteUri
+            : "https://github.com/acidphantasm/progressiontracker-csharp/releases";
+    }
 }
