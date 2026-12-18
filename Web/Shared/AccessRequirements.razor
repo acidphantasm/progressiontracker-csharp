@@ -1,0 +1,27 @@
+@if (Requirements.Count > 0)
+{
+    <section class="pt-access-requirements" aria-label="Quest access requirements">
+        <h3>Access requirements</h3>
+        @foreach (var requirement in Requirements)
+        {
+            <div class="pt-access-requirement @(requirement.Complete == true ? "complete" : "")">
+                <MudIcon Icon="@(requirement.Complete == true ? Icons.Material.Outlined.CheckCircle : Icons.Material.Outlined.RadioButtonUnchecked)"/>
+                <span>@requirement.Label</span>
+                @if (!string.IsNullOrWhiteSpace(requirement.Progress))
+                {
+                    <small>@requirement.Progress</small>
+                }
+                @if (requirement.Complete is null)
+                {
+                    <small>Not verified</small>
+                }
+            </div>
+        }
+    </section>
+}
+
+@code
+{
+    [Parameter]
+    public IReadOnlyList<ProgressRequirement> Requirements { get; set; } = [];
+}

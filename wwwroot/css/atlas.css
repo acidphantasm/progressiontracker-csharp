@@ -1,126 +1,820 @@
 
-.pt-atlas-shell{min-width:0}
-.pt-atlas-shell .pt-atlas-controls{align-items:flex-end;gap:12px;margin-bottom:14px}
-.pt-atlas-shell .pt-quest-search{max-width:none;min-width:240px}
-.pt-atlas-shell .pt-search{height:42px}
-.pt-atlas-shell .pt-search input{font-size:13px}
-.pt-atlas-filter{display:grid;gap:6px;min-width:140px;flex:0 1 170px}
-.pt-atlas-filter>span{font-size:10px;color:var(--pt-faint);letter-spacing:.5px}
-.pt-atlas-filter .pt-select{max-width:none;min-height:42px;font-size:12px!important;width:100%}
-.pt-atlas-shell .pt-atlas-controls>.pt-check{min-height:42px;font-size:12px}
-.pt-atlas-summary{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:0 0 16px;color:var(--pt-muted);font-size:12px}
-.pt-atlas-summary strong{color:var(--pt-text);font-weight:600}
-.pt-atlas-statuses{display:flex;gap:6px;flex-wrap:wrap}
-.pt-atlas-statuses button{padding:6px 9px}
-.pt-atlas-statuses button:hover{border-color:currentColor}
-.pt-atlas-summary>.pt-text-link{margin-left:auto;font-size:12px}
-.pt-atlas-traders{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
-.pt-atlas-traders button{display:flex;align-items:center;gap:7px;padding:6px 10px;min-height:38px;border:1px solid var(--pt-line);border-radius:6px;background:var(--pt-panel);color:var(--pt-muted);font-size:11px}
-.pt-atlas-traders button.active,.pt-atlas-traders button:hover{color:var(--pt-bronze);border-color:#c7aa7b66;background:#c7aa7b0b}
-.pt-atlas-traders .pt-asset{width:22px;height:22px;object-fit:cover;border-radius:4px}
-.pt-atlas-shell .pt-atlas{grid-template-columns:minmax(0,1fr);gap:18px}
-.pt-atlas-shell .pt-atlas.has-details{grid-template-columns:minmax(0,1fr) 360px}
-.pt-atlas-shell .pt-canvas-toolbar{gap:14px;padding:12px 16px;flex-wrap:wrap}
-.pt-atlas-shell .pt-canvas-toolbar>.pt-map-context{font-size:11px;flex:1;white-space:nowrap}
-.pt-atlas-shell .pt-map-buttons{gap:6px;margin-left:auto}
-.pt-atlas-shell .pt-map-buttons .pt-icon-button{width:34px;height:34px}
-.pt-atlas-shell .pt-map-buttons .pt-button{min-height:34px;font-size:11px;padding:6px 9px}
-.pt-map-scale{display:inline-block;min-width:42px;text-align:center;color:var(--pt-muted);font-size:11px;font-variant-numeric:tabular-nums}
-.pt-atlas-shell .pt-map-viewport{height:clamp(440px,calc(100dvh - 380px),760px);background-size:24px 24px;background-image:radial-gradient(#56614c38 1px,transparent 1px)}
-.pt-atlas-shell .pt-map-node{--node-status:var(--pt-faint);padding:12px 14px;gap:7px;border-color:#52604b;background:#20291e}
-.pt-atlas-shell .pt-map-node.inprogress{--node-status:var(--pt-amber)}
-.pt-atlas-shell .pt-map-node.available{--node-status:var(--pt-blue)}
-.pt-atlas-shell .pt-map-node.completed{--node-status:var(--pt-green)}
-.pt-atlas-shell .pt-map-node.failed{--node-status:var(--pt-red)}
-.pt-atlas-shell .pt-map-node strong{font-size:15px;line-height:1.4;letter-spacing:-.1px}
-.pt-atlas-shell .pt-map-node-top{font-size:11px;color:#b6c0af}
-.pt-atlas-shell .pt-map-node-bottom,.pt-atlas-shell .pt-map-node-bottom small{font-size:11px}
-.pt-atlas-shell .pt-map-node-bottom>span{color:var(--node-status)}
-.pt-atlas-shell .pt-map-node.dim{opacity:.48}
-.pt-atlas-shell .pt-map-node:hover{border-color:var(--pt-bronze);background:#303b2a}
-.pt-atlas-shell .pt-map-node:focus-visible{outline:3px solid var(--pt-bronze);outline-offset:3px;opacity:1}
-.pt-atlas-shell .pt-map-node.selected{outline-width:3px}
-.pt-atlas-shell .pt-map-viewport[data-zoom="compact"] .pt-map-node strong{font-size:18px}
-.pt-atlas-shell .pt-map-viewport[data-zoom="compact"] .pt-map-node-top{font-size:13px}
-.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-map-node{border:2px solid var(--node-status);border-radius:5px;background:color-mix(in srgb,var(--node-status) 24%,#172014);box-shadow:none}
-.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-map-node>*{visibility:hidden}
-.pt-map-lane{position:absolute;border:1px solid #71826338;border-radius:16px;background:#73845f05;pointer-events:none}
-.pt-lane-heading{position:absolute;top:18px;left:32px;display:flex;gap:14px;align-items:center;color:var(--pt-text)}
-.pt-lane-heading strong{font-size:27px;font-weight:550}
-.pt-lane-heading>span{font-size:17px;color:var(--pt-faint)}
-.pt-lane-heading .pt-asset{width:36px;height:36px;border-radius:6px;object-fit:cover}
-.pt-map-options{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--pt-line);font-size:11px;color:var(--pt-faint);flex-wrap:wrap}
-.pt-map-options .pt-check{font-size:11px}
-.pt-map-overview-hint{position:absolute;top:16px;left:16px;right:16px;margin:0 auto;max-width:550px;display:none;align-items:center;justify-content:space-between;gap:16px;z-index:3;padding:11px 14px;border:1px solid #c7aa7b44;border-radius:7px;background:#1b2219f5;color:var(--pt-muted);font-size:12px;box-shadow:0 4px 18px #0004}
-.pt-map-overview-hint button{background:transparent;border:0;color:var(--pt-bronze);font-size:12px;white-space:nowrap}
-.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-map-overview-hint{display:flex}
-.pt-atlas-shell .pt-minimap{width:180px;height:116px;opacity:.92}
-.pt-atlas-shell .pt-map-legend{font-size:10px;gap:12px;padding:12px 16px}
-.pt-map-help{margin-left:auto}
-.pt-atlas-shell .pt-inspector{position:sticky;top:94px;max-height:calc(100dvh - 116px)}
-.pt-atlas-shell .pt-inspector-heading{padding:13px 16px;gap:8px;font-size:10px}
-.pt-inspector-actions{display:flex;align-items:center;gap:8px}
-.pt-inspector-actions .pt-button{font-size:10px}
-.pt-atlas-shell .pt-inspector-body{padding:22px}
-.pt-atlas-shell .pt-inspector-body h2{font-size:23px}
-.pt-atlas-shell .pt-objectives li,.pt-atlas-shell .pt-inspector-description{font-size:13px;line-height:1.75}
-.pt-atlas-shell .pt-inspector-meta{font-size:12px}
-.pt-atlas-shell .pt-quest-links button{font-size:12px;min-height:40px}
-.pt-atlas-shell .pt-quest-list{max-height:clamp(440px,calc(100dvh - 380px),760px)}
-.pt-atlas-shell .pt-quest-list .pt-row{min-height:72px;padding:16px 20px}
-.pt-atlas-shell .pt-quest-list strong{font-size:14px;line-height:1.5}
-.pt-atlas-shell .pt-quest-list small{font-size:12px}
-.pt-atlas-shell .pt-search-results{top:48px;max-height:440px;overflow:auto}
-.pt-atlas-shell .pt-search-results button{min-height:56px;font-size:13px}
-.pt-atlas-shell .pt-search-results .pt-asset{width:28px;height:28px;object-fit:cover;border-radius:5px}
-.pt-atlas-shell .pt-search-results button>span:first-of-type{flex:1}
-.pt-atlas-shell .pt-search-results small{font-size:11px}
-.pt-atlas-shell .pt-search-results button.active{background:#c7aa7b12;box-shadow:inset 3px 0 var(--pt-bronze)}
-.pt-atlas-shell.is-expanded{position:fixed;inset:12px;z-index:60;padding:24px;background:var(--pt-bg,#101310);border:1px solid var(--pt-line);border-radius:12px;overflow:auto;box-shadow:0 0 0 20px #0009}
-.pt-atlas-shell.is-expanded .pt-map-viewport,.pt-atlas-shell.is-expanded .pt-quest-list{height:calc(100dvh - 260px);max-height:none}
-.pt-atlas-shell.is-expanded .pt-inspector{top:0;max-height:calc(100dvh - 190px)}
-@media(max-width:1200px){.pt-atlas-shell .pt-atlas.has-details{grid-template-columns:minmax(0,1fr) 320px}.pt-atlas-shell .pt-map-context{display:none}.pt-atlas-filter{min-width:120px;flex-basis:150px}}
-@media(max-width:1050px){.pt-atlas-shell .pt-atlas.has-details{grid-template-columns:minmax(0,1fr)}.pt-atlas-shell .pt-inspector{position:static;max-height:650px}.pt-atlas-shell .pt-inspector-body{max-height:560px}}
-@media(max-width:760px){.pt-atlas-shell .pt-quest-search{min-width:0;flex-basis:100%}.pt-atlas-filter{min-width:0;flex:1 1 28%}.pt-atlas-shell .pt-atlas-controls{gap:10px}.pt-atlas-shell .pt-atlas-controls>.pt-check{min-height:28px}.pt-atlas-summary{font-size:11px;gap:10px}.pt-atlas-statuses .pt-pill{font-size:10px}.pt-atlas-shell .pt-canvas-toolbar{gap:10px;padding:10px}.pt-atlas-shell .pt-map-buttons{gap:5px}.pt-atlas-shell .pt-map-viewport{height:480px}.pt-atlas-shell .pt-quest-list{max-height:520px}.pt-atlas-shell .pt-map-context,.pt-center-label{display:none}.pt-atlas-shell .pt-map-legend{font-size:10px;gap:10px}.pt-map-help{width:100%;margin:0;line-height:1.6}.pt-atlas-shell .pt-minimap{width:126px;height:84px}.pt-map-overview-hint{font-size:11px;align-items:flex-start;flex-direction:column;gap:7px;right:12px;left:12px;top:12px}.pt-atlas-shell .pt-quest-list .pt-row{padding:14px;gap:10px;flex-wrap:wrap}.pt-atlas-shell .pt-quest-list .pt-row-main{min-width:140px}.pt-atlas-shell .pt-quest-list .pt-pill{font-size:10px}.pt-atlas-shell.is-expanded{inset:6px;padding:14px;border-radius:8px}.pt-atlas-shell.is-expanded .pt-map-viewport{height:480px}.pt-atlas-shell .pt-map-options{font-size:11px}.pt-atlas-traders{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.pt-atlas-traders button{white-space:nowrap;flex-shrink:0}}
-
-@media(min-width:1400px){.pt-main:has(.pt-atlas-shell){max-width:none}.pt-atlas-shell .pt-map-viewport,.pt-atlas-shell .pt-quest-list{height:clamp(600px,calc(100dvh - 350px),1100px);max-height:none}.pt-atlas-shell.is-expanded .pt-map-viewport,.pt-atlas-shell.is-expanded .pt-quest-list{height:calc(100dvh - 260px)}.pt-atlas-shell .pt-inspector-body{padding:24px}.pt-atlas-shell .pt-inspector-description,.pt-atlas-shell .pt-objectives li{font-size:14px}}
-
-.pt-atlas-shell .pt-map-node{align-items:stretch}
-.pt-atlas-shell .pt-map-node>strong{width:100%;text-align:left}
-.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-lane-heading{left:0;top:0;transform:scale(calc(1 / var(--pt-map-scale,1))) translateX(calc(-100% - 12px));transform-origin:top left;gap:0;white-space:nowrap}
-.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-lane-heading strong{font-size:11px;line-height:12px;font-weight:500;color:var(--pt-muted)}
-.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-lane-heading>.pt-asset,.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-lane-heading>span{display:none}
-.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-map-lane{border-color:#71826366}
-
-.pt-atlas-shell .pt-search-results button>.pt-pill{flex:0 0 auto}
-
-.pt-map-overview-hint{right:auto;margin:0;max-width:300px;flex-direction:column;align-items:flex-start;gap:8px}
-@media(max-width:760px){.pt-map-overview-hint{right:12px;max-width:none}}
-
-/* Keep atlas controls in view and give the map the remaining screen space. */
-@media(min-width:1100px){
-    .pt-workspace:has(.pt-atlas-shell){height:100dvh;min-height:0;overflow:hidden}
-    .pt-main:has(.pt-atlas-shell){display:flex;flex-direction:column;flex:1;min-height:0;max-width:none;overflow:hidden;padding:22px 32px 16px}
-    .pt-main:has(.pt-atlas-shell)>.pt-page-heading{flex-shrink:0;margin-bottom:16px}
-    .pt-main:has(.pt-atlas-shell)>.pt-page-heading h1{font-size:30px}
-    .pt-main:has(.pt-atlas-shell)>.pt-page-heading p{font-size:12px;margin-top:6px}
-    .pt-workspace:has(.pt-atlas-shell)>.pt-footer{flex-shrink:0;padding:8px 32px}
-    .pt-atlas-shell{display:flex;flex-direction:column;flex:1;min-height:0}
-    .pt-atlas-shell>.pt-atlas-controls,.pt-atlas-shell>.pt-atlas-summary,.pt-atlas-shell>.pt-atlas-traders{flex-shrink:0}
-    .pt-atlas-shell .pt-atlas{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
-    .pt-atlas-shell .pt-canvas-panel{display:flex;flex-direction:column;min-height:0;height:100%}
-    .pt-atlas-shell .pt-canvas-toolbar,.pt-atlas-shell .pt-map-options,.pt-atlas-shell .pt-chain-note,.pt-atlas-shell .pt-map-legend{flex-shrink:0}
-    .pt-atlas-shell .pt-map-viewport,.pt-atlas-shell .pt-quest-list{flex:1;min-height:0;height:auto;max-height:none}
-    .pt-atlas-shell .pt-inspector{position:static;min-height:0;height:100%;max-height:none}
-    .pt-atlas-shell .pt-inspector-body{flex:1;min-height:0;max-height:none;overflow-y:auto}
-    .pt-atlas-shell.is-expanded{flex:none;overflow:hidden}
-    .pt-atlas-shell.is-expanded .pt-map-viewport,.pt-atlas-shell.is-expanded .pt-quest-list{height:auto;min-height:0;max-height:none}
-    .pt-atlas-shell.is-expanded .pt-inspector{height:100%;min-height:0;max-height:none}
+.pt-atlas-shell {
+    min-width: 0
 }
 
-.pt-atlas-shell .pt-map-node.readytoturnin{--node-status:#86d6c6}
-.pt-atlas-shell .pt-map-node.readytoturnin:before{background:#86d6c6}
-.pt-atlas-shell .pt-map-legend .readytoturnin{color:#86d6c6}
-.pt-map-objectives{position:absolute;left:3px;right:0;bottom:0;height:3px;background:#45513c}
-.pt-map-objectives>span{display:block;height:100%;background:var(--node-status)}
-.pt-atlas-shell .pt-objective-count{flex-shrink:0;white-space:nowrap}
+.pt-atlas-shell .pt-atlas-controls {
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 14px
+}
+
+.pt-atlas-shell .pt-quest-search {
+    max-width: none;
+    min-width: 240px
+}
+
+.pt-atlas-shell .pt-search {
+    height: 42px
+}
+
+.pt-atlas-shell .pt-search input {
+    font-size: 13px
+}
+
+.pt-atlas-filter {
+    display: grid;
+    gap: 6px;
+    min-width: 140px;
+    flex: 0 1 170px
+}
+
+.pt-atlas-filter > span {
+    font-size: 10px;
+    color: var(--pt-faint);
+    letter-spacing: .5px
+}
+
+.pt-atlas-filter .pt-select {
+    max-width: none;
+    min-height: 42px;
+    font-size: 12px !important;
+    width: 100%
+}
+
+.pt-atlas-shell .pt-atlas-controls > .pt-check {
+    min-height: 42px;
+    font-size: 12px
+}
+
+.pt-atlas-summary {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 0 0 16px;
+    color: var(--pt-muted);
+    font-size: 12px
+}
+
+.pt-atlas-summary strong {
+    color: var(--pt-text);
+    font-weight: 600
+}
+
+.pt-atlas-statuses {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap
+}
+
+.pt-atlas-statuses button {
+    padding: 6px 9px
+}
+
+.pt-atlas-statuses button:hover {
+    border-color: currentColor
+}
+
+.pt-atlas-summary > .pt-text-link {
+    margin-left: auto;
+    font-size: 12px
+}
+
+.pt-atlas-traders {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 16px
+}
+
+.pt-atlas-traders button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    min-height: 38px;
+    border: 1px solid var(--pt-line);
+    border-radius: 6px;
+    background: var(--pt-panel);
+    color: var(--pt-muted);
+    font-size: 11px
+}
+
+.pt-atlas-traders button.active, .pt-atlas-traders button:hover {
+    color: var(--pt-bronze);
+    border-color: #c7aa7b66;
+    background: #c7aa7b0b
+}
+
+.pt-atlas-traders .pt-asset {
+    width: 22px;
+    height: 22px;
+    object-fit: cover;
+    border-radius: 4px
+}
+
+.pt-atlas-shell .pt-atlas {
+    grid-template-columns:minmax(0, 1fr);
+    gap: 18px
+}
+
+.pt-atlas-shell .pt-atlas.has-details {
+    grid-template-columns:minmax(0, 1fr) 360px
+}
+
+.pt-atlas-shell .pt-canvas-toolbar {
+    gap: 14px;
+    padding: 12px 16px;
+    flex-wrap: wrap
+}
+
+.pt-atlas-shell .pt-canvas-toolbar > .pt-map-context {
+    font-size: 11px;
+    flex: 1;
+    white-space: nowrap
+}
+
+.pt-atlas-shell .pt-map-buttons {
+    gap: 6px;
+    margin-left: auto
+}
+
+.pt-atlas-shell .pt-map-buttons .pt-icon-button {
+    width: 34px;
+    height: 34px
+}
+
+.pt-atlas-shell .pt-map-buttons .pt-button {
+    min-height: 34px;
+    font-size: 11px;
+    padding: 6px 9px
+}
+
+.pt-map-scale {
+    display: inline-block;
+    min-width: 42px;
+    text-align: center;
+    color: var(--pt-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums
+}
+
+.pt-atlas-shell .pt-map-viewport {
+    height: clamp(440px, calc(100dvh - 380px), 760px);
+    background-size: 24px 24px;
+    background-image: radial-gradient(#56614c38 1px, transparent 1px)
+}
+
+.pt-atlas-shell .pt-map-node {
+    --node-status: var(--pt-faint);
+    padding: 12px 14px;
+    gap: 7px;
+    border-color: #52604b;
+    background: #20291e
+}
+
+.pt-atlas-shell .pt-map-node.inprogress {
+    --node-status: var(--pt-amber)
+}
+
+.pt-atlas-shell .pt-map-node.available {
+    --node-status: var(--pt-blue)
+}
+
+.pt-atlas-shell .pt-map-node.completed {
+    --node-status: var(--pt-green)
+}
+
+.pt-atlas-shell .pt-map-node.failed {
+    --node-status: var(--pt-red)
+}
+
+.pt-atlas-shell .pt-map-node strong {
+    font-size: 15px;
+    line-height: 1.4;
+    letter-spacing: -.1px
+}
+
+.pt-atlas-shell .pt-map-node-top {
+    font-size: 11px;
+    color: #b6c0af
+}
+
+.pt-atlas-shell .pt-map-node-bottom, .pt-atlas-shell .pt-map-node-bottom small {
+    font-size: 11px
+}
+
+.pt-atlas-shell .pt-map-node-bottom > span {
+    color: var(--node-status)
+}
+
+.pt-atlas-shell .pt-map-node.dim {
+    opacity: .48
+}
+
+.pt-atlas-shell .pt-map-node:hover {
+    border-color: var(--pt-bronze);
+    background: #303b2a
+}
+
+.pt-atlas-shell .pt-map-node:focus-visible {
+    outline: 3px solid var(--pt-bronze);
+    outline-offset: 3px;
+    opacity: 1
+}
+
+.pt-atlas-shell .pt-map-node.selected {
+    outline-width: 3px
+}
+
+.pt-atlas-shell .pt-map-viewport[data-zoom="compact"] .pt-map-node strong {
+    font-size: 18px
+}
+
+.pt-atlas-shell .pt-map-viewport[data-zoom="compact"] .pt-map-node-top {
+    font-size: 13px
+}
+
+.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-map-node {
+    border: 2px solid var(--node-status);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--node-status) 24%, #172014);
+    box-shadow: none
+}
+
+.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-map-node > * {
+    visibility: hidden
+}
+
+.pt-map-lane {
+    position: absolute;
+    border: 1px solid #71826338;
+    border-radius: 16px;
+    background: #73845f05;
+    pointer-events: none
+}
+
+.pt-lane-heading {
+    position: absolute;
+    top: 18px;
+    left: 32px;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    color: var(--pt-text)
+}
+
+.pt-lane-heading strong {
+    font-size: 27px;
+    font-weight: 550
+}
+
+.pt-lane-heading > span {
+    font-size: 17px;
+    color: var(--pt-faint)
+}
+
+.pt-lane-heading .pt-asset {
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    object-fit: cover
+}
+
+.pt-map-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--pt-line);
+    font-size: 11px;
+    color: var(--pt-faint);
+    flex-wrap: wrap
+}
+
+.pt-map-options .pt-check {
+    font-size: 11px
+}
+
+.pt-map-overview-hint {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    margin: 0 auto;
+    max-width: 550px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    z-index: 3;
+    padding: 11px 14px;
+    border: 1px solid #c7aa7b44;
+    border-radius: 7px;
+    background: #1b2219f5;
+    color: var(--pt-muted);
+    font-size: 12px;
+    box-shadow: 0 4px 18px #0004
+}
+
+.pt-map-overview-hint button {
+    background: transparent;
+    border: 0;
+    color: var(--pt-bronze);
+    font-size: 12px;
+    white-space: nowrap
+}
+
+.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-map-overview-hint {
+    display: flex
+}
+
+.pt-atlas-shell .pt-minimap {
+    width: 180px;
+    height: 116px;
+    opacity: .92
+}
+
+.pt-atlas-shell .pt-map-legend {
+    font-size: 10px;
+    gap: 12px;
+    padding: 12px 16px
+}
+
+.pt-map-help {
+    margin-left: auto
+}
+
+.pt-atlas-shell .pt-inspector {
+    position: sticky;
+    top: 94px;
+    max-height: calc(100dvh - 116px)
+}
+
+.pt-atlas-shell .pt-inspector-heading {
+    padding: 13px 16px;
+    gap: 8px;
+    font-size: 10px
+}
+
+.pt-inspector-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px
+}
+
+.pt-inspector-actions .pt-button {
+    font-size: 10px
+}
+
+.pt-atlas-shell .pt-inspector-body {
+    padding: 22px
+}
+
+.pt-atlas-shell .pt-inspector-body h2 {
+    font-size: 23px
+}
+
+.pt-atlas-shell .pt-objectives li, .pt-atlas-shell .pt-inspector-description {
+    font-size: 13px;
+    line-height: 1.75
+}
+
+.pt-atlas-shell .pt-inspector-meta {
+    font-size: 12px
+}
+
+.pt-atlas-shell .pt-quest-links button {
+    font-size: 12px;
+    min-height: 40px
+}
+
+.pt-atlas-shell .pt-quest-list {
+    max-height: clamp(440px, calc(100dvh - 380px), 760px)
+}
+
+.pt-atlas-shell .pt-quest-list .pt-row {
+    min-height: 72px;
+    padding: 16px 20px
+}
+
+.pt-atlas-shell .pt-quest-list strong {
+    font-size: 14px;
+    line-height: 1.5
+}
+
+.pt-atlas-shell .pt-quest-list small {
+    font-size: 12px
+}
+
+.pt-atlas-shell .pt-search-results {
+    top: 48px;
+    max-height: 440px;
+    overflow: auto
+}
+
+.pt-atlas-shell .pt-search-results button {
+    min-height: 56px;
+    font-size: 13px
+}
+
+.pt-atlas-shell .pt-search-results .pt-asset {
+    width: 28px;
+    height: 28px;
+    object-fit: cover;
+    border-radius: 5px
+}
+
+.pt-atlas-shell .pt-search-results button > span:first-of-type {
+    flex: 1
+}
+
+.pt-atlas-shell .pt-search-results small {
+    font-size: 11px
+}
+
+.pt-atlas-shell .pt-search-results button.active {
+    background: #c7aa7b12;
+    box-shadow: inset 3px 0 var(--pt-bronze)
+}
+
+.pt-atlas-shell.is-expanded {
+    position: fixed;
+    inset: 12px;
+    z-index: 60;
+    padding: 24px;
+    background: var(--pt-bg, #101310);
+    border: 1px solid var(--pt-line);
+    border-radius: 12px;
+    overflow: auto;
+    box-shadow: 0 0 0 20px #0009
+}
+
+.pt-atlas-shell.is-expanded .pt-map-viewport, .pt-atlas-shell.is-expanded .pt-quest-list {
+    height: calc(100dvh - 260px);
+    max-height: none
+}
+
+.pt-atlas-shell.is-expanded .pt-inspector {
+    top: 0;
+    max-height: calc(100dvh - 190px)
+}
+
+@media (max-width: 1200px) {
+    .pt-atlas-shell .pt-atlas.has-details {
+        grid-template-columns:minmax(0, 1fr) 320px
+    }
+
+    .pt-atlas-shell .pt-map-context {
+        display: none
+    }
+
+    .pt-atlas-filter {
+        min-width: 120px;
+        flex-basis: 150px
+    }
+}
+
+@media (max-width: 1050px) {
+    .pt-atlas-shell .pt-atlas.has-details {
+        grid-template-columns:minmax(0, 1fr)
+    }
+
+    .pt-atlas-shell .pt-inspector {
+        position: static;
+        max-height: 650px
+    }
+
+    .pt-atlas-shell .pt-inspector-body {
+        max-height: 560px
+    }
+}
+
+@media (max-width: 760px) {
+    .pt-atlas-shell .pt-quest-search {
+        min-width: 0;
+        flex-basis: 100%
+    }
+
+    .pt-atlas-filter {
+        min-width: 0;
+        flex: 1 1 28%
+    }
+
+    .pt-atlas-shell .pt-atlas-controls {
+        gap: 10px
+    }
+
+    .pt-atlas-shell .pt-atlas-controls > .pt-check {
+        min-height: 28px
+    }
+
+    .pt-atlas-summary {
+        font-size: 11px;
+        gap: 10px
+    }
+
+    .pt-atlas-statuses .pt-pill {
+        font-size: 10px
+    }
+
+    .pt-atlas-shell .pt-canvas-toolbar {
+        gap: 10px;
+        padding: 10px
+    }
+
+    .pt-atlas-shell .pt-map-buttons {
+        gap: 5px
+    }
+
+    .pt-atlas-shell .pt-map-viewport {
+        height: 480px
+    }
+
+    .pt-atlas-shell .pt-quest-list {
+        max-height: 520px
+    }
+
+    .pt-atlas-shell .pt-map-context, .pt-center-label {
+        display: none
+    }
+
+    .pt-atlas-shell .pt-map-legend {
+        font-size: 10px;
+        gap: 10px
+    }
+
+    .pt-map-help {
+        width: 100%;
+        margin: 0;
+        line-height: 1.6
+    }
+
+    .pt-atlas-shell .pt-minimap {
+        width: 126px;
+        height: 84px
+    }
+
+    .pt-map-overview-hint {
+        font-size: 11px;
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 7px;
+        right: 12px;
+        left: 12px;
+        top: 12px
+    }
+
+    .pt-atlas-shell .pt-quest-list .pt-row {
+        padding: 14px;
+        gap: 10px;
+        flex-wrap: wrap
+    }
+
+    .pt-atlas-shell .pt-quest-list .pt-row-main {
+        min-width: 140px
+    }
+
+    .pt-atlas-shell .pt-quest-list .pt-pill {
+        font-size: 10px
+    }
+
+    .pt-atlas-shell.is-expanded {
+        inset: 6px;
+        padding: 14px;
+        border-radius: 8px
+    }
+
+    .pt-atlas-shell.is-expanded .pt-map-viewport {
+        height: 480px
+    }
+
+    .pt-atlas-shell .pt-map-options {
+        font-size: 11px
+    }
+
+    .pt-atlas-traders {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 6px
+    }
+
+    .pt-atlas-traders button {
+        white-space: nowrap;
+        flex-shrink: 0
+    }
+}
+
+@media (min-width: 1400px) {
+    .pt-main:has(.pt-atlas-shell) {
+        max-width: none
+    }
+
+    .pt-atlas-shell .pt-map-viewport, .pt-atlas-shell .pt-quest-list {
+        height: clamp(600px, calc(100dvh - 350px), 1100px);
+        max-height: none
+    }
+
+    .pt-atlas-shell.is-expanded .pt-map-viewport, .pt-atlas-shell.is-expanded .pt-quest-list {
+        height: calc(100dvh - 260px)
+    }
+
+    .pt-atlas-shell .pt-inspector-body {
+        padding: 24px
+    }
+
+    .pt-atlas-shell .pt-inspector-description, .pt-atlas-shell .pt-objectives li {
+        font-size: 14px
+    }
+}
+
+.pt-atlas-shell .pt-map-node {
+    align-items: stretch
+}
+
+.pt-atlas-shell .pt-map-node > strong {
+    width: 100%;
+    text-align: left
+}
+
+.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-lane-heading {
+    left: 0;
+    top: 0;
+    transform: scale(calc(1 / var(--pt-map-scale, 1))) translateX(calc(-100% - 12px));
+    transform-origin: top left;
+    gap: 0;
+    white-space: nowrap
+}
+
+.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-lane-heading strong {
+    font-size: 11px;
+    line-height: 12px;
+    font-weight: 500;
+    color: var(--pt-muted)
+}
+
+.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-lane-heading > .pt-asset, .pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-lane-heading > span {
+    display: none
+}
+
+.pt-atlas-shell .pt-map-viewport[data-zoom="overview"] .pt-map-lane {
+    border-color: #71826366
+}
+
+.pt-atlas-shell .pt-search-results button > .pt-pill {
+    flex: 0 0 auto
+}
+
+.pt-map-overview-hint {
+    right: auto;
+    margin: 0;
+    max-width: 300px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px
+}
+
+@media (max-width: 760px) {
+    .pt-map-overview-hint {
+        right: 12px;
+        max-width: none
+    }
+}
+
+@media (min-width: 1100px) {
+    .pt-workspace:has(.pt-atlas-shell) {
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden
+    }
+
+    .pt-main:has(.pt-atlas-shell) {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        max-width: none;
+        overflow: hidden;
+        padding: 22px 32px 16px
+    }
+
+    .pt-main:has(.pt-atlas-shell) > .pt-page-heading {
+        flex-shrink: 0;
+        margin-bottom: 16px
+    }
+
+    .pt-main:has(.pt-atlas-shell) > .pt-page-heading h1 {
+        font-size: 30px
+    }
+
+    .pt-main:has(.pt-atlas-shell) > .pt-page-heading p {
+        font-size: 12px;
+        margin-top: 6px
+    }
+
+    .pt-workspace:has(.pt-atlas-shell) > .pt-footer {
+        flex-shrink: 0;
+        padding: 8px 32px
+    }
+
+    .pt-atlas-shell {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0
+    }
+
+    .pt-atlas-shell > .pt-atlas-controls, .pt-atlas-shell > .pt-atlas-summary, .pt-atlas-shell > .pt-atlas-traders {
+        flex-shrink: 0
+    }
+
+    .pt-atlas-shell .pt-atlas {
+        flex: 1;
+        min-height: 0;
+        grid-template-rows:minmax(0, 1fr);
+        align-items: stretch
+    }
+
+    .pt-atlas-shell .pt-canvas-panel {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        height: 100%
+    }
+
+    .pt-atlas-shell .pt-canvas-toolbar, .pt-atlas-shell .pt-map-options, .pt-atlas-shell .pt-chain-note, .pt-atlas-shell .pt-map-legend {
+        flex-shrink: 0
+    }
+
+    .pt-atlas-shell .pt-map-viewport, .pt-atlas-shell .pt-quest-list {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+        max-height: none
+    }
+
+    .pt-atlas-shell .pt-inspector {
+        position: static;
+        min-height: 0;
+        height: 100%;
+        max-height: none
+    }
+
+    .pt-atlas-shell .pt-inspector-body {
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+        overflow-y: auto
+    }
+
+    .pt-atlas-shell.is-expanded {
+        flex: none;
+        overflow: hidden
+    }
+
+    .pt-atlas-shell.is-expanded .pt-map-viewport, .pt-atlas-shell.is-expanded .pt-quest-list {
+        height: auto;
+        min-height: 0;
+        max-height: none
+    }
+
+    .pt-atlas-shell.is-expanded .pt-inspector {
+        height: 100%;
+        min-height: 0;
+        max-height: none
+    }
+}
+
+.pt-atlas-shell .pt-map-node.readytoturnin {
+    --node-status: #86d6c6
+}
+
+.pt-atlas-shell .pt-map-node.readytoturnin:before {
+    background: #86d6c6
+}
+
+.pt-atlas-shell .pt-map-legend .readytoturnin {
+    color: #86d6c6
+}
+
+.pt-map-objectives {
+    position: absolute;
+    left: 3px;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: #45513c
+}
+
+.pt-map-objectives > span {
+    display: block;
+    height: 100%;
+    background: var(--node-status)
+}
+
+.pt-atlas-shell .pt-objective-count {
+    flex-shrink: 0;
+    white-space: nowrap
+}

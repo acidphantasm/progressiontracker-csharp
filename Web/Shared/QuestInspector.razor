@@ -11,6 +11,10 @@
                 Kappa required
             </span>
         }
+        else if (Detail.KappaContributor)
+        {
+            <span class="pt-pill kappa" title="Can contribute to trader or quest progression requirements. Alternative quests may also contribute.">Kappa contributor</span>
+        }
     </div>
     <h2>@Detail.QuestName</h2>
     <div class="pt-inspector-meta">
@@ -20,9 +24,10 @@
             <span>· Level @Detail.MinPlayerLevel</span>
         }
     </div>
+    <AccessRequirements Requirements="Requirements"/>
     @if (QuestStatus == QuestMapStatus.ReadyToTurnIn)
     {
-        <p class="pt-quest-ready-note">Required objectives complete. Turn this quest in to its trader.</p>
+        <p class="pt-quest-ready-note">@(Detail.IsStory ? "Required objectives complete. Continue this step in game." : "Required objectives complete. Turn this quest in to its trader.")</p>
     }
     <section class="pt-inspector-section">
         <h3>Objectives</h3>
@@ -73,10 +78,20 @@
             <div class="pt-quest-links">
                 @foreach (var link in Detail.Prerequisites)
                 {
+                    @if (link.IsStory && link.Exists)
+                    {
+                        <a class="pt-quest-story-link" href="@(Layout?.Link($"/progressiontracker/story?quest={link.QuestId}") ?? $"/progressiontracker/story?quest={link.QuestId}")">
+                            <span>@link.QuestName</span>
+                            <MudIcon Icon="@Icons.Material.Outlined.AutoStories"/>
+                        </a>
+                    }
+                    else
+                    {
                     <button disabled="@(!link.Exists)" @onclick="() => OnNavigate.InvokeAsync(link.QuestId)">
                         <span>@link.QuestName</span>
                         <MudIcon Icon="@Icons.Material.Outlined.ArrowBack"/>
                     </button>
+                    }
                 }
             </div>
         </section>
@@ -91,10 +106,20 @@
             <div class="pt-quest-links">
                 @foreach (var link in Detail.Unlocks)
                 {
+                    @if (link.IsStory && link.Exists)
+                    {
+                        <a class="pt-quest-story-link" href="@(Layout?.Link($"/progressiontracker/story?quest={link.QuestId}") ?? $"/progressiontracker/story?quest={link.QuestId}")">
+                            <span>@link.QuestName</span>
+                            <MudIcon Icon="@Icons.Material.Outlined.AutoStories"/>
+                        </a>
+                    }
+                    else
+                    {
                     <button disabled="@(!link.Exists)" @onclick="() => OnNavigate.InvokeAsync(link.QuestId)">
                         <span>@link.QuestName</span>
                         <MudIcon Icon="@Icons.Material.Outlined.ArrowForward"/>
                     </button>
+                    }
                 }
             </div>
         </section>
@@ -110,6 +135,9 @@
 
 @code
 {
+    [CascadingParameter]
+    public MainLayout? Layout { get; set; }
+
     [Parameter]
     public QuestDetailInfo Detail { get; set; } = new();
 
@@ -118,6 +146,9 @@
 
     [Parameter]
     public IReadOnlyList<QuestConditionDisplay> Conditions { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyList<ProgressRequirement> Requirements { get; set; } = [];
 
     [Parameter]
     public EventCallback<string> OnNavigate { get; set; }

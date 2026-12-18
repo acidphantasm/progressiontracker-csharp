@@ -11,26 +11,29 @@ public sealed class QuestObjectiveEvaluator
 {
     private readonly HashSet<string> _evaluating = [];
     private readonly double _now;
-    private readonly PmcData _profile;
     private readonly Dictionary<string, QuestStatus> _quests;
     private readonly Dictionary<string, bool> _ready = new();
     private readonly IReadOnlyDictionary<MongoId, Quest> _templates;
     private readonly TradersTable _traders;
+    private readonly IReadOnlyDictionary<string, List<string>> _variableGroups;
 
     public QuestObjectiveEvaluator(
         PmcData profile,
         TradersTable traders,
         IReadOnlyDictionary<MongoId, Quest> templates,
-        DateTimeOffset? now = null)
+        DateTimeOffset? now = null,
+        IReadOnlyDictionary<string, List<string>>? variableGroups = null)
     {
-        _profile = profile;
+        Profile = profile;
         _traders = traders;
         _templates = templates;
+        _variableGroups = variableGroups ?? new Dictionary<string, List<string>>();
         _quests = (profile.Quests ?? [])
             .GroupBy(quest => quest.QId.ToString())
             .ToDictionary(group => group.Key, group => group.Last());
         _now = (now ?? DateTimeOffset.UtcNow).ToUnixTimeMilliseconds() / 1000d;
     }
+    public PmcData Profile { get; }
 
     public static bool IsRequired(QuestCondition condition)
     {
@@ -66,8 +69,12 @@ public sealed class QuestObjectiveEvaluator
 
         try
         {
-            var conditions = _templates.GetValueOrDefault(state.QId)?.Conditions.AvailableForFinish;
-            var ready = conditions is not null && conditions.Where(IsRequired).All(condition => IsComplete(state, condition));
+            var template = _templates.GetValueOrDefault(state.QId);
+            var conditions = template?.Conditions.AvailableForFinish;
+            var required = conditions?.Where(IsRequired).ToList() ?? [];
+            var serverManaged = template?.IsStoryQuest == true || template?.NotDisplayedQuest == true || template?.InstantComplete == true;
+            var ready = conditions is not null && (!serverManaged || required.Count > 0)
+                                               && required.All(condition => IsComplete(state, condition));
 
             _ready[questId] = ready;
             return ready;
@@ -121,27 +128,27 @@ public sealed class QuestObjectiveEvaluator
         switch (condition.ConditionType)
         {
             case "Skill":
-                var skill = _profile.Skills?.Common.FirstOrDefault(candidate => string.Equals(candidate.Id.ToString(), target, StringComparison.OrdinalIgnoreCase));
+                var skill = Profile.Skills?.Common.FirstOrDefault(candidate => string.Equals(candidate.Id.ToString(), target, StringComparison.OrdinalIgnoreCase));
                 return skill is not null
                     ? Math.Floor(skill.Progress / 100)
                     : null;
 
             case "Level":
-                return _profile.Info?.Level;
+                return Profile.Info?.Level;
 
             case "TraderStanding":
-                return IsMongoId(target) && _profile.TradersInfo?.TryGetValue(target!, out var standing) == true
+                return IsMongoId(target) && Profile.TradersInfo?.TryGetValue(target!, out var standing) == true
                     ? standing.Standing
                     : null;
 
             case "TraderLoyalty":
-                if (!IsMongoId(target) || _profile.TradersInfo?.TryGetValue(target!, out var trader) != true)
+                if (!IsMongoId(target) || Profile.TradersInfo?.TryGetValue(target!, out var trader) != true)
                 {
                     return null;
                 }
                 _traders.TryGetValue(target!, out var definition);
                 return TraderLoyalty.Calculate(
-                    _profile.Info?.Level ?? 0,
+                    Profile.Info?.Level ?? 0,
                     trader?.SalesSum ?? 0,
                     trader?.Standing ?? 0,
                     definition?.Base.LoyaltyLevels,
@@ -156,17 +163,20 @@ public sealed class QuestObjectiveEvaluator
                     : null;
 
             case "GlobalVariableValue":
-                return IsMongoId(target) && _profile.Variables is {} variables
-                    ? variables.GetValueOrDefault(target!)
+                return IsMongoId(target) ? VariableValue(target!) : null;
+
+            case "CompletableItem":
+                return IsMongoId(target)
+                    ? Profile.CompletableItems?.GetValueOrDefault(target!) == true ? 1 : 0
                     : null;
 
             case "ExamineItem":
-                return IsMongoId(target) && _profile.Encyclopedia is {} encyclopedia
+                return IsMongoId(target) && Profile.Encyclopedia is {} encyclopedia
                     ? encyclopedia.GetValueOrDefault(target!) ? 1 : 0
                     : null;
 
             case "HideoutArea":
-                return condition.AreaType is {} area && _profile.Hideout?.Areas is {} areas
+                return condition.AreaType is {} area && Profile.Hideout?.Areas is {} areas
                     ? areas.FirstOrDefault(candidate => candidate.Type == area)?.Level
                     : null;
 
@@ -186,15 +196,14 @@ public sealed class QuestObjectiveEvaluator
         var unknown = false;
         foreach (var target in targets)
         {
-            if (!_quests.TryGetValue(target, out var quest) || _evaluating.Contains(target))
+            _quests.TryGetValue(target, out var quest);
+            if (quest is null && (!IsMongoId(target) || !_templates.ContainsKey(target)))
             {
                 unknown = true;
                 continue;
             }
 
-            var status = quest.Status == QuestStatusEnum.Started && IsReady(target)
-                ? QuestStatusEnum.AvailableForFinish
-                : quest.Status;
+            var status = quest?.Status ?? QuestStatusEnum.Locked;
 
             if (!condition.Status.Contains(status))
             {
@@ -206,7 +215,7 @@ public sealed class QuestObjectiveEvaluator
                 return 1;
             }
 
-            if (!quest.StatusTimers.TryGetValue(status, out var changedAt))
+            if (quest?.StatusTimers.TryGetValue(status, out var changedAt) != true)
             {
                 unknown = true;
                 continue;
@@ -223,7 +232,7 @@ public sealed class QuestObjectiveEvaluator
 
     private double? CounterProgress(QuestStatus? state, QuestCondition condition)
     {
-        if (_profile.TaskConditionCounters?.TryGetValue(condition.Id, out var counter) != true || counter is null)
+        if (Profile.TaskConditionCounters?.TryGetValue(condition.Id, out var counter) != true || counter is null)
         {
             return null;
         }
@@ -234,6 +243,16 @@ public sealed class QuestObjectiveEvaluator
         }
 
         return counter.Value;
+    }
+
+    public int VariableValue(string target)
+    {
+        if (_variableGroups.TryGetValue(target, out var members))
+        {
+            return members.Sum(member => Profile.Variables?.GetValueOrDefault(member) ?? 0);
+        }
+
+        return Profile.Variables?.GetValueOrDefault(target) ?? 0;
     }
 
     private static bool Matches(double current, QuestCondition condition)

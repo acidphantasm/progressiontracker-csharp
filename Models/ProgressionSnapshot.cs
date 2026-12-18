@@ -1,7 +1,14 @@
 namespace ProgressionTracker.Models;
 
+using SPTarkov.Server.Core.Models.Enums;
+
 public sealed class ProgressionSnapshot
 {
+    public Dictionary<string, List<StoryChapterProgress>> ProfileStoryChapters { get; } = new();
+    public Dictionary<string, bool> ProfileStoryLocked { get; } = new();
+    public Dictionary<string, List<ProgressRequirement>> ProfileCollectorAccess { get; } = new();
+    public Dictionary<string, Dictionary<string, QuestAccessInfo>> ProfileQuestAccess { get; } = new();
+    public Dictionary<string, Dictionary<string, QuestStatusEnum>> ProfileNativeQuestStatus { get; } = new();
     public DateTime UpdatedAt { get; internal set; } = DateTime.Now;
 
     public Dictionary<string, ProfileOverview> ProfileDetails { get; } = new();

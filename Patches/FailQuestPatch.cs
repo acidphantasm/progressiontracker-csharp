@@ -1,27 +1,27 @@
 namespace ProgressionTracker.Patches;
 
 using System.Reflection;
-using HarmonyLib;
 using SPTarkov.Reflection.Patching;
+using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Controllers;
 
-public class FailQuestPatch : AbstractPatch
+[Injectable(InjectionType.Singleton)]
+public class FailQuestPatch(ProgressionTrackerOnLoad tracker) : ObservedProgressPatch(tracker, nameof(FailQuestPatch))
 {
-    private static ProgressionTrackerOnLoad _tracker = null!;
-
-    public FailQuestPatch(ProgressionTrackerOnLoad tracker)
-    {
-        _tracker = tracker;
-    }
-
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(QuestController), nameof(QuestController.FailQuest));
+        return Target(typeof(QuestController), nameof(QuestController.FailQuest));
     }
 
-    [PatchPostfix]
-    public static void Postfix()
+    [PatchPrefix]
+    public static void Prefix()
     {
-        _tracker.RefreshProfileData();
+        BeginOperation();
+    }
+
+    [PatchFinalizer]
+    public static Exception? Finalizer(Exception? __exception)
+    {
+        return FinishOperation(__exception);
     }
 }

@@ -28,6 +28,7 @@ else
     var obtained = items.Count(i => i.Value);
     var completed = quests.Count(i => i.Value);
     var active = Data.ProfileCollectorQuestsInProgressStatus.GetValueOrDefault(ProfileId)?.Count(i => i.Value) ?? 0;
+    <AccessRequirements Requirements="@(Data.ProfileCollectorAccess.GetValueOrDefault(ProfileId) ?? [])"/>
     <div class="pt-stats">
         <StatCard
             Label="Required quests"

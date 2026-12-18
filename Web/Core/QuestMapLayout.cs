@@ -135,7 +135,7 @@ public static class QuestMapLayout
             visible.UnionWith(selected.Unlocks.Where(graph.ContainsKey));
         }
 
-        visible.RemoveWhere(id => !graph.TryGetValue(id, out var n) || trader.Length > 0 && n.TraderId != trader || kappaOnly && !n.KappaRequired || Enum.TryParse<QuestMapStatus>(statusFilter, out var filter) && statuses.GetValueOrDefault(id) != filter);
+        visible.RemoveWhere(id => !graph.TryGetValue(id, out var n) || trader.Length > 0 && n.TraderId != trader || kappaOnly && !n.KappaRequired && !n.KappaContributor || Enum.TryParse<QuestMapStatus>(statusFilter, out var filter) && statuses.GetValueOrDefault(id) != filter);
         return visible;
     }
 
@@ -144,7 +144,8 @@ public static class QuestMapLayout
         string? anchor,
         IReadOnlyDictionary<string, QuestMapStatus>? statuses = null,
         int completedDepth = int.MaxValue,
-        int historyLimit = int.MaxValue)
+        int historyLimit = int.MaxValue,
+        IReadOnlyDictionary<string, QuestStatusEnum>? nativeStatuses = null)
     {
         if (anchor is null || !graph.TryGetValue(anchor, out var node))
         {
@@ -164,7 +165,7 @@ public static class QuestMapLayout
 
         while (queue.TryDequeue(out var current))
         {
-            foreach (var parent in Parents(graph[current.Id], statuses)
+            foreach (var parent in Parents(graph[current.Id], statuses, nativeStatuses)
                 .Where(graph.ContainsKey)
                 .OrderBy(id => statuses?.GetValueOrDefault(id) == QuestMapStatus.Completed ? 1 : 0)
                 .ThenBy(id => graph[id].QuestName, StringComparer.OrdinalIgnoreCase))
@@ -189,7 +190,10 @@ public static class QuestMapLayout
         return result;
     }
 
-    private static IEnumerable<string> Parents(QuestNode node, IReadOnlyDictionary<string, QuestMapStatus>? statuses)
+    private static IEnumerable<string> Parents(
+        QuestNode node,
+        IReadOnlyDictionary<string, QuestMapStatus>? statuses,
+        IReadOnlyDictionary<string, QuestStatusEnum>? nativeStatuses)
     {
         var grouped = node.QuestRequirements.SelectMany(r => r.QuestIds).ToHashSet();
         foreach (var id in node.Prerequisites.Where(id => !grouped.Contains(id)))
@@ -200,7 +204,9 @@ public static class QuestMapLayout
         foreach (var requirement in node.QuestRequirements)
         {
             var satisfied = requirement.QuestIds
-                .Where(id => statuses is not null
+                .Where(id => nativeStatuses is not null
+                              ? requirement.Statuses.Contains(nativeStatuses.GetValueOrDefault(id, QuestStatusEnum.Locked))
+                              : statuses is not null
                              && statuses.GetValueOrDefault(id) switch
                              {
                                  QuestMapStatus.Completed => requirement.Statuses.Contains(QuestStatusEnum.Success),

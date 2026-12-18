@@ -5,12 +5,12 @@ using System.Globalization;
 using System.Reflection;
 using Globals;
 using Models;
+using Services;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Helpers.Profile;
-using SPTarkov.Server.Core.Helpers.Quest;
 using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
@@ -30,10 +30,11 @@ public class ProgressionTrackerOnLoad(
     HideoutTable hideoutTable,
     TradersTable tradersTable,
     ProfileHelper profileHelper,
-    QuestHelper questHelper,
     ItemHelper itemHelper,
     ModHelper modHelper,
-    LocaleService localeService) : IOnLoad, IOnUpdate
+    LocaleService localeService,
+    QuestProgressionReader progressionReader,
+    StoryProgressReader storyReader) : IOnLoad, IOnUpdate
 {
 
     private const string CollectorId = "5c51aac186f77432ea65c552";
@@ -50,6 +51,7 @@ public class ProgressionTrackerOnLoad(
     private readonly Lock _refreshLock = new();
 
     private readonly ConcurrentDictionary<(string ModPath, string TraderId), string> _traderImageUrls = new();
+    private volatile bool _loaded;
     private string _modPath = string.Empty;
     private ProgressionSnapshot _snapshot = new();
 
@@ -94,10 +96,12 @@ public class ProgressionTrackerOnLoad(
         GetCollectorRequirements();
         BuildQuestGraph();
         MarkKappaRequiredQuests();
+        MarkKappaContributors();
         CacheTraderNames();
         AssignQuestMapLayout();
         CacheHideoutItemRequirementNames();
         GetProfileStatusInformation();
+        _loaded = true;
         return Task.CompletedTask;
     }
 
@@ -164,46 +168,40 @@ public class ProgressionTrackerOnLoad(
             return;
         }
 
-        if (collector.Conditions.AvailableForFinish is not null)
+        foreach (var requiredCondition in collector.Conditions.AvailableForFinish)
         {
-            foreach (var requiredCondition in collector.Conditions.AvailableForFinish)
+            if (requiredCondition.ConditionType != "HandoverItem")
             {
-                if (requiredCondition.ConditionType != "HandoverItem")
-                {
-                    continue;
-                }
+                continue;
+            }
 
-                foreach (var itemId in Targets(requiredCondition.Target))
-                {
-                    var itemName = itemHelper.GetItemName(itemId);
-                    RequiredCollectorItems[itemId] = itemName;
-                }
+            foreach (var itemId in Targets(requiredCondition.Target))
+            {
+                var itemName = itemHelper.GetItemName(itemId);
+                RequiredCollectorItems[itemId] = itemName;
             }
         }
 
-        if (collector.Conditions.AvailableForStart is not null)
+        foreach (var requiredQuest in collector.Conditions.AvailableForStart)
         {
-            foreach (var requiredQuest in collector.Conditions.AvailableForStart)
+            if (requiredQuest.ConditionType != "Quest")
             {
-                if (requiredQuest.ConditionType != "Quest")
-                {
-                    continue;
-                }
-
-                var questId = FirstOrDefault(requiredQuest.Target);
-                if (questId is null)
-                {
-                    continue;
-                }
-
-                if (!allQuests.TryGetValue(questId, out var quest))
-                {
-                    continue;
-                }
-
-                var questName = quest.QuestName ?? "Unknown Quest";
-                RequiredCollectorQuests[questId] = questName;
+                continue;
             }
+
+            var questId = FirstOrDefault(requiredQuest.Target);
+            if (questId is null)
+            {
+                continue;
+            }
+
+            if (!allQuests.TryGetValue(questId, out var quest))
+            {
+                continue;
+            }
+
+            var questName = GetQuestName(quest);
+            RequiredCollectorQuests[questId] = questName;
         }
     }
 
@@ -218,7 +216,6 @@ public class ProgressionTrackerOnLoad(
             return result;
         }
 
-        var localeDb = localeService.GetLocaleDb();
         foreach (var (questId, inProgress) in active)
         {
             if (!inProgress || !templateTable.Quests.TryGetValue(questId, out var quest))
@@ -226,10 +223,11 @@ public class ProgressionTrackerOnLoad(
                 continue;
             }
 
-            var status = pmc.Quests?.FirstOrDefault(q => q.QId.ToString() == questId);
+            var localeDb = QuestLocale(quest);
+            var status = pmc.Quests?.LastOrDefault(q => q.QId.ToString() == questId);
             var info = new QuestDisplayInfo
             {
-                QuestId = questId, QuestName = quest.QuestName ?? "Unknown Quest"
+                QuestId = questId, QuestName = GetQuestName(quest)
             };
             foreach (var condition in quest.Conditions.AvailableForFinish ?? [])
             {
@@ -296,7 +294,17 @@ public class ProgressionTrackerOnLoad(
                         quest => quests.Any(s => s.QId.ToString() == quest && s.Status is QuestStatusEnum.Started or QuestStatusEnum.AvailableForFinish));
                     next.ProfileCollectorQuestsCompletedStatus[profileId] = RequiredCollectorQuests.Keys.ToDictionary(q => q, q => quests.Any(s => s.QId.ToString() == q && s.Status == QuestStatusEnum.Success));
 
-                    var evaluator = new QuestObjectiveEvaluator(pmc, tradersTable, templateTable.Quests);
+                    var evaluator = new QuestObjectiveEvaluator(pmc, tradersTable, templateTable.Quests, variableGroups: progressionReader.VariableGroups());
+                    next.ProfileNativeQuestStatus[profileId] = quests.GroupBy(q => q.QId.ToString()).ToDictionary(group => group.Key, group => group.Last().Status);
+                    next.ProfileStoryLocked[profileId] = profile.SptData?.TutorialCompleted is null;
+                    next.ProfileStoryChapters[profileId] = storyReader.Read(pmc, evaluator);
+                    next.ProfileQuestAccess[profileId] = templateTable.Quests.Values
+                        .Where(quest => QuestGraph.ContainsKey(quest.Id.ToString()))
+                        .ToDictionary(quest => quest.Id.ToString(), quest => progressionReader.Access(pmc, quest, evaluator));
+                    if (templateTable.Quests.TryGetValue(CollectorId, out var collector))
+                    {
+                        next.ProfileCollectorAccess[profileId] = progressionReader.Requirements(pmc, collector, evaluator);
+                    }
                     var activeDisplays = GetActiveQuestDisplayData(
                         pmc,
                         quests
@@ -346,6 +354,11 @@ public class ProgressionTrackerOnLoad(
 
     public void RefreshProfileData()
     {
+        if (!_loaded || ProgressionReadScope.IsProcessing)
+        {
+            return;
+        }
+
         try
         {
             GetProfileStatusInformation();
@@ -377,12 +390,17 @@ public class ProgressionTrackerOnLoad(
         var allQuests = templateTable.Quests;
         foreach (var (questId, quest) in allQuests)
         {
+            if (progressionReader.IsStory(quest) || progressionReader.IsInternal(quest))
+            {
+                continue;
+            }
+
             var node = new QuestNode
             {
-                QuestId = questId, QuestName = quest.QuestName ?? "Unknown Quest", TraderId = quest.TraderId
+                QuestId = questId, QuestName = GetQuestName(quest), TraderId = quest.TraderId
             };
 
-            foreach (var condition in quest.Conditions.AvailableForStart ?? [])
+            foreach (var condition in quest.Conditions.AvailableForStart)
             {
                 switch (condition.ConditionType)
                 {
@@ -457,69 +475,76 @@ public class ProgressionTrackerOnLoad(
             }
         }
 
-        RemoveInactiveEventQuestsAndDescendants();
-    }
-
-    private void RemoveInactiveEventQuestsAndDescendants()
-    {
-        var toRemove = new HashSet<string>(QuestGraph.Keys.Where(id => !questHelper.ShowEventQuestToPlayer(id)));
-        var queue = new Queue<string>(toRemove);
-        while (queue.Count > 0)
-        {
-            var questId = queue.Dequeue();
-            if (!QuestGraph.TryGetValue(questId, out var node))
-            {
-                continue;
-            }
-
-            foreach (var dependentId in node.Unlocks)
-            {
-                if (QuestGraph.TryGetValue(dependentId, out var dependent) && dependent.QuestRequirements.Any(req => req.QuestIds.Count > 0 && req.QuestIds.All(toRemove.Contains)) && toRemove.Add(dependentId))
-                {
-                    queue.Enqueue(dependentId);
-                }
-            }
-        }
-
-        foreach (var questId in toRemove)
-        {
-            QuestGraph.Remove(questId);
-        }
-
-        foreach (var node in QuestGraph.Values)
-        {
-            node.Unlocks.RemoveAll(toRemove.Contains);
-        }
     }
 
     private void MarkKappaRequiredQuests()
     {
-        if (!QuestGraph.TryGetValue(CollectorId, out var collectorNode))
-        {
-            return;
-        }
-
         var visited = new HashSet<string>();
-        var queue = new Queue<string>(collectorNode.Prerequisites);
-        while (queue.Count > 0)
+        var pending = new Queue<string>();
+        pending.Enqueue(CollectorId);
+        while (pending.TryDequeue(out var id))
         {
-            var questId = queue.Dequeue();
-            if (!visited.Add(questId))
+            if (!visited.Add(id) || !QuestGraph.TryGetValue(id, out var node))
             {
                 continue;
             }
-
-            if (!QuestGraph.TryGetValue(questId, out var node))
+            foreach (var requirement in node.QuestRequirements)
             {
-                continue;
-            }
-
-            node.KappaRequired = true;
-            foreach (var prereqId in node.Prerequisites)
-            {
-                if (!visited.Contains(prereqId))
+                foreach (var prerequisite in requirement.QuestIds)
                 {
-                    queue.Enqueue(prereqId);
+                    if (!QuestGraph.TryGetValue(prerequisite, out var parent))
+                    {
+                        continue;
+                    }
+                    if (requirement.QuestIds.Count == 1)
+                    {
+                        parent.KappaRequired = true;
+                        pending.Enqueue(prerequisite);
+                    }
+                    else
+                    {
+                        parent.KappaContributor = true;
+                    }
+                }
+            }
+        }
+    }
+
+    private void MarkKappaContributors()
+    {
+        var pending = new Queue<string>(QuestGraph.Values.Where(node => node.KappaRequired || node.KappaContributor || node.QuestId == CollectorId).Select(node => node.QuestId));
+        var visited = new HashSet<string>();
+        while (pending.TryDequeue(out var id))
+        {
+            if (!visited.Add(id) || !templateTable.Quests.TryGetValue(id, out var quest))
+            {
+                continue;
+            }
+            if (QuestGraph.TryGetValue(id, out var current) && current.KappaContributor)
+            {
+                foreach (var prerequisite in current.Prerequisites)
+                {
+                    if (QuestGraph.TryGetValue(prerequisite, out var parent))
+                    {
+                        parent.KappaContributor = true;
+                        pending.Enqueue(prerequisite);
+                    }
+                }
+            }
+            foreach (var contributorId in progressionReader.Contributors(quest))
+            {
+                if (QuestGraph.TryGetValue(contributorId, out var contributor))
+                {
+                    contributor.KappaContributor = true;
+                    pending.Enqueue(contributorId);
+                    foreach (var prerequisite in contributor.Prerequisites)
+                    {
+                        if (QuestGraph.TryGetValue(prerequisite, out var parent))
+                        {
+                            parent.KappaContributor = true;
+                            pending.Enqueue(prerequisite);
+                        }
+                    }
                 }
             }
         }
@@ -599,73 +624,17 @@ public class ProgressionTrackerOnLoad(
         int playerLevel,
         QuestObjectiveEvaluator evaluator)
     {
-        var raw = quests.GroupBy(q => q.QId.ToString()).ToDictionary(g => g.Key, g => g.Last());
         var statusMap = new Dictionary<string, QuestMapStatus>();
-        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-
         foreach (var node in QuestGraph.Values)
         {
-            raw.TryGetValue(node.QuestId, out var status);
-            statusMap[node.QuestId] = status?.Status switch
+            if (!templateTable.Quests.TryGetValue(node.QuestId, out var quest))
             {
-                QuestStatusEnum.Success => QuestMapStatus.Completed,
-                QuestStatusEnum.Started when evaluator.IsReady(node.QuestId) => QuestMapStatus.ReadyToTurnIn,
-                QuestStatusEnum.Started => QuestMapStatus.InProgress,
-                QuestStatusEnum.AvailableForFinish => QuestMapStatus.ReadyToTurnIn,
-                QuestStatusEnum.Fail or QuestStatusEnum.FailRestartable or QuestStatusEnum.MarkedAsFailed or QuestStatusEnum.Expired => QuestMapStatus.Failed,
-                _ when status?.AvailableAfter > now => QuestMapStatus.Locked,
-                _ => DetermineLockedOrAvailable(
-                    node,
-                    raw,
-                    playerLevel,
-                    data.ProfileTraderStandingStatus[profileId],
-                    data.ProfileTraderLoyaltyStatus[profileId],
-                    now)
-            };
-        }
-
-        data.ProfileQuestMapStatus[profileId] = statusMap;
-    }
-
-    private static QuestMapStatus DetermineLockedOrAvailable(
-        QuestNode node,
-        Dictionary<string, QuestStatus> raw,
-        int playerLevel,
-        Dictionary<string, double> traderStandings,
-        Dictionary<string, int> traderLoyalties,
-        long now)
-    {
-        if (node.HasUnsupportedStartRequirements || !node.LevelRequirements.All(req => CompareValue(playerLevel, req.CompareMethod, req.Value)))
-        {
-            return QuestMapStatus.Locked;
-        }
-
-        foreach (var req in node.QuestRequirements)
-        {
-            var satisfied = req.QuestIds.Any(id => raw.TryGetValue(id, out var status) && req.Statuses.Contains(status.Status) && (req.DelaySeconds == 0 || status.StatusTimers.TryGetValue(status.Status, out var at) && at + req.DelaySeconds <= now));
-            if (!satisfied)
-            {
-                return QuestMapStatus.Locked;
+                continue;
             }
+            var access = data.ProfileQuestAccess[profileId][node.QuestId];
+            statusMap[node.QuestId] = progressionReader.Status(evaluator.Profile, quest, evaluator, access);
         }
-
-        var standing = node.TraderStandingRequirements.All(req => CompareValue(traderStandings.GetValueOrDefault(req.TraderId), req.CompareMethod, req.Value));
-        var loyalty = node.TraderLoyaltyRequirements.All(req => CompareValue(traderLoyalties.GetValueOrDefault(req.TraderId), req.CompareMethod, req.Value));
-        return standing && loyalty ? QuestMapStatus.Available : QuestMapStatus.Locked;
-    }
-
-    private static bool CompareValue(double current, string compareMethod, double target)
-    {
-        return compareMethod switch
-        {
-            ">=" => current >= target,
-            ">" => current > target,
-            "<=" => current <= target,
-            "<" => current < target,
-            "==" or "=" => Math.Abs(current - target) < 0.0001,
-            "!=" => Math.Abs(current - target) >= 0.0001,
-            _ => false
-        };
+        data.ProfileQuestMapStatus[profileId] = statusMap;
     }
 
     public string GetTraderImageUrl(string? traderId)
@@ -696,9 +665,9 @@ public class ProgressionTrackerOnLoad(
             return detail;
         }
 
-        var localeDb = localeService.GetLocaleDb();
-        localeDb.TryGetValue($"{questId} name", out var localizedName);
-        detail.QuestName = localizedName ?? quest.QuestName ?? "Unknown Quest";
+        var localeDb = QuestLocale(quest);
+        detail.QuestName = GetQuestName(quest);
+        detail.IsStory = progressionReader.IsStory(quest);
         localeDb.TryGetValue($"{questId} description", out var localizedDescription);
         detail.Description = localizedDescription ?? "";
         detail.TraderName = GetTraderName(quest.TraderId);
@@ -707,6 +676,7 @@ public class ProgressionTrackerOnLoad(
         {
             detail.MinPlayerLevel = node.MinPlayerLevel;
             detail.KappaRequired = node.KappaRequired;
+            detail.KappaContributor = node.KappaContributor;
             detail.Prerequisites = node.Prerequisites
                 .Select(p => QuestGraph.TryGetValue(p, out var prereqNode)
                     ? new QuestLinkInfo
@@ -715,7 +685,7 @@ public class ProgressionTrackerOnLoad(
                     }
                     : new QuestLinkInfo
                     {
-                        QuestId = p, QuestName = "Unknown Quest", Exists = false
+                        QuestId = p, QuestName = templateTable.Quests.TryGetValue(p, out var source) ? GetQuestName(source) : "Unavailable quest", Exists = source is not null, IsStory = source is not null && progressionReader.IsStory(source)
                     })
                 .ToList();
 
@@ -732,7 +702,25 @@ public class ProgressionTrackerOnLoad(
                 .ToList();
         }
 
-        foreach (var condition in quest.Conditions.AvailableForFinish ?? [])
+        if (detail.Prerequisites.Count == 0)
+        {
+            detail.Prerequisites = quest.Conditions.AvailableForStart
+                .Where(condition => condition.ConditionType == "Quest")
+                .SelectMany(condition => Targets(condition.Target))
+                .Distinct()
+                .Select(id => Link(id))
+                .ToList();
+        }
+        foreach (var story in templateTable.Quests.Values.Where(progressionReader.IsStory))
+        {
+            if (story.Conditions.AvailableForStart.Any(condition =>
+                condition.ConditionType == "Quest" && Targets(condition.Target).Contains(questId)))
+            {
+                detail.Unlocks.Add(Link(story.Id.ToString()));
+            }
+        }
+
+        foreach (var condition in quest.Conditions.AvailableForFinish)
         {
             var text = BuildObjectiveText(condition, localeDb);
             if (!string.IsNullOrWhiteSpace(text))
@@ -752,9 +740,28 @@ public class ProgressionTrackerOnLoad(
         }
 
         return detail;
+
+        QuestLinkInfo Link(string id)
+        {
+            templateTable.Quests.TryGetValue(id, out var linked);
+            return new QuestLinkInfo
+            {
+                QuestId = id, QuestName = linked is null ? "Unavailable quest" : GetQuestName(linked), Exists = linked is not null, IsStory = linked is not null && progressionReader.IsStory(linked)
+            };
+        }
     }
 
-    private static string BuildObjectiveText(QuestCondition condition, Dictionary<string, string> localeDb)
+    private IReadOnlyDictionary<string, string> QuestLocale(Quest quest)
+    {
+        return QuestTextResolver.Locale(quest, localeService.GetLocaleDb(), localeService.GetDesiredGameLocale());
+    }
+
+    private string GetQuestName(Quest quest)
+    {
+        return QuestTextResolver.Name(quest, QuestLocale(quest));
+    }
+
+    private static string BuildObjectiveText(QuestCondition condition, IReadOnlyDictionary<string, string> localeDb)
     {
         localeDb.TryGetValue(condition.Id.ToString(), out var localeText);
         var label = string.IsNullOrWhiteSpace(localeText) ? BuildObjectiveFallbackLabel(condition) : localeText;
@@ -860,6 +867,15 @@ public class ProgressionTrackerOnLoad(
             case RewardType.ProductionScheme:
                 return $"Unlocks crafting: {(first is not null ? ItemName(first) : "item")}";
 
+            case RewardType.LocationUnlock:
+                return "Unlocks a location";
+
+            case RewardType.TraderDialogueUnlock:
+                return $"Unlocks a conversation with {GetTraderName(reward.Target)}";
+
+            case RewardType.GlobalVariable:
+                return "Advances quest progression";
+
             case RewardType.TraderUnlock:
                 return $"Unlocks {GetTraderName(reward.Target)}";
 
@@ -898,7 +914,7 @@ public class ProgressionTrackerOnLoad(
             var items = new List<HideoutItemRequirement>();
             progress.ItemsNeededByArea[area.Type] = items;
 
-            foreach (var requirement in stage.Requirements ?? [])
+            foreach (var requirement in stage.Requirements)
             {
                 switch (requirement.Type)
                 {
@@ -1007,7 +1023,7 @@ public class ProgressionTrackerOnLoad(
         if (templateTable.Quests.TryGetValue(CollectorId, out var collector))
         {
             var status = pmc.Quests?.FirstOrDefault(q => q.QId.ToString() == CollectorId);
-            foreach (var condition in collector.Conditions.AvailableForFinish ?? [])
+            foreach (var condition in collector.Conditions.AvailableForFinish)
             {
                 if (condition.ConditionType != "HandoverItem")
                 {

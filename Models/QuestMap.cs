@@ -9,7 +9,12 @@ public enum QuestMapStatus
     InProgress,
     Completed,
     Failed,
-    ReadyToTurnIn
+    ReadyToTurnIn,
+    Waiting,
+    Restartable,
+    Expired,
+    AutoStarting,
+    Unknown
 }
 
 public class QuestNode
@@ -22,6 +27,7 @@ public class QuestNode
     public bool HasUnsupportedStartRequirements { get; set; }
     public int MinPlayerLevel { get; set; }
     public bool KappaRequired { get; set; }
+    public bool KappaContributor { get; set; }
     public List<string> Prerequisites { get; set; } = [];
     public List<string> Unlocks { get; set; } = [];
     public List<TraderRequirement> TraderStandingRequirements { get; set; } = [];
@@ -36,16 +42,19 @@ public class QuestLinkInfo
     public string QuestId { get; set; } = "";
     public string QuestName { get; set; } = "";
     public bool Exists { get; set; } = true;
+    public bool IsStory { get; set; }
 }
 
 public class QuestDetailInfo
 {
+    public bool IsStory { get; set; }
     public string QuestId { get; set; } = "";
     public string QuestName { get; set; } = "";
     public string Description { get; set; } = "";
     public string TraderName { get; set; } = "";
     public int MinPlayerLevel { get; set; }
     public bool KappaRequired { get; set; }
+    public bool KappaContributor { get; set; }
     public List<string> Objectives { get; set; } = [];
     public List<string> Rewards { get; set; } = [];
     public List<QuestLinkInfo> Prerequisites { get; set; } = [];

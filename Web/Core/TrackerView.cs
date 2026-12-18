@@ -15,7 +15,12 @@ public static class TrackerView
         QuestMapStatus.InProgress,
         QuestMapStatus.ReadyToTurnIn,
         QuestMapStatus.Completed,
-        QuestMapStatus.Failed
+        QuestMapStatus.Failed,
+        QuestMapStatus.Waiting,
+        QuestMapStatus.Restartable,
+        QuestMapStatus.Expired,
+        QuestMapStatus.AutoStarting,
+        QuestMapStatus.Unknown
     ];
     public static double Percent(double value, double total)
     {
@@ -33,6 +38,9 @@ public static class TrackerView
         {
             QuestMapStatus.InProgress => "In progress",
             QuestMapStatus.ReadyToTurnIn => "Ready to turn in",
+            QuestMapStatus.Restartable => "Can restart",
+            QuestMapStatus.AutoStarting => "Starting automatically",
+            QuestMapStatus.Unknown => "Requirements unverified",
             _ => status.ToString()
         };
     }

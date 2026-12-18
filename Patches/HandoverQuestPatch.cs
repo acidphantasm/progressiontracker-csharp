@@ -1,27 +1,27 @@
 namespace ProgressionTracker.Patches;
 
 using System.Reflection;
-using HarmonyLib;
 using SPTarkov.Reflection.Patching;
+using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Controllers;
 
-public class HandoverQuestPatch : AbstractPatch
+[Injectable(InjectionType.Singleton)]
+public class HandoverQuestPatch(ProgressionTrackerOnLoad tracker) : ObservedProgressPatch(tracker, nameof(HandoverQuestPatch))
 {
-    private static ProgressionTrackerOnLoad _tracker = null!;
-
-    public HandoverQuestPatch(ProgressionTrackerOnLoad progressionTracker)
-    {
-        _tracker = progressionTracker;
-    }
-
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(QuestController), nameof(QuestController.HandoverQuest));
+        return Target(typeof(QuestController), nameof(QuestController.HandoverQuest));
     }
 
-    [PatchPostfix]
-    public static void Postfix()
+    [PatchPrefix]
+    public static void Prefix()
     {
-        _tracker.RefreshProfileData();
+        BeginOperation();
+    }
+
+    [PatchFinalizer]
+    public static Exception? Finalizer(Exception? __exception)
+    {
+        return FinishOperation(__exception);
     }
 }

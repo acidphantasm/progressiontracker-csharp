@@ -19,7 +19,7 @@ public static class TraderLoyalty
         for (var i = levels.Count - 1; i >= 0; i--)
         {
             var level = levels[i];
-            if (profileLevel >= (level.MinLevel ?? 0) && salesSum >= (level.MinSalesSum ?? 0) && standing >= (level.MinStanding ?? 0))
+            if (profileLevel >= level.MinLevel && salesSum >= level.MinSalesSum && standing >= level.MinStanding)
             {
                 return i + 1;
             }

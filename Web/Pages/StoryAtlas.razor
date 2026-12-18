@@ -1,0 +1,369 @@
+@page "/progressiontracker/story"
+@layout MainLayout
+@inherits TrackerPageBase
+@implements IAsyncDisposable
+@using System.Globalization
+@inject IJSRuntime Js
+@inject NavigationManager Navigation
+
+<PageTitle>Story atlas · Progression Tracker</PageTitle>
+<PageHeader Title="Story atlas" Eyebrow="FOLLOW YOUR STORY" Description="Explore chapter steps, choices, and the path this profile has taken."/>
+@if (!HasProfile)
+{
+    <div class="pt-panel"><EmptyState/></div>
+}
+else if (Data.ProfileStoryLocked.GetValueOrDefault(ProfileId))
+{
+    <div class="pt-panel">
+        <EmptyState Title="Story unavailable for this profile" Description="SPT identifies this as a legacy profile without story access. A fresh story-enabled profile is required." Icon="@Icons.Material.Outlined.Lock"/>
+    </div>
+}
+else
+{
+    <section class="pt-atlas-shell pt-story-shell @(_expanded ? "is-expanded" : "")">
+        <div class="pt-atlas-controls">
+            <label class="pt-atlas-filter">
+                <span>Chapter</span>
+                <select class="pt-select" value="@_chapterId" @onchange="ChapterChanged">
+                    @foreach (var chapter in Chapters)
+                    {
+                        <option value="@chapter.Id">@chapter.Name · @TrackerView.StatusName(chapter.Status)</option>
+                    }
+                </select>
+            </label>
+            <label class="pt-search pt-story-search">
+                <MudIcon Icon="@Icons.Material.Outlined.Search"/>
+                <input type="search" placeholder="Find a step in this chapter…" aria-label="Find a story step" @bind="_search" @bind:event="oninput" @bind:after="FindMatch"/>
+            </label>
+            <label class="pt-check"><input type="checkbox" @bind="_showClosed"/>Show closed paths</label>
+            <label class="pt-check"><input type="checkbox" @bind="_showHelpers"/>Show helper details</label>
+        </div>
+        @if (Chapter is { } current)
+        {
+            <div class="pt-atlas-summary">
+                <strong>@current.Name</strong>
+                <span class="pt-pill @TrackerView.StatusClass(current.Status)">@TrackerView.StatusName(current.Status)</span>
+                <span>@current.ResolvedSteps / @current.AvailableSteps available steps resolved</span>
+                <span>@current.Notes.Count(note => note.Read) / @current.Notes.Count notes read</span>
+                @if (current.FinalStepComplete && current.Status != QuestMapStatus.Completed)
+                {
+                    <span>Final step complete · awaiting server chapter update</span>
+                }
+            </div>
+            <div class="pt-atlas @(_selected is not null ? "has-details" : "")">
+                <div class="pt-canvas-panel">
+                    <div class="pt-canvas-toolbar">
+                        <span class="pt-map-context">@(current.Ordered ? "Steps run left to right. Choices share a column." : "These quests have no chapter order supplied by the server.")</span>
+                        <div class="pt-map-buttons">
+                            <button class="pt-button small ghost" @onclick="CenterActive">Current step</button>
+                            <button class="pt-icon-button" aria-label="Zoom out" @onclick="() => Zoom(.8)"><MudIcon Icon="@Icons.Material.Outlined.Remove"/></button>
+                            <button class="pt-icon-button" aria-label="Zoom in" @onclick="() => Zoom(1.25)"><MudIcon Icon="@Icons.Material.Outlined.Add"/></button>
+                            <output class="pt-map-scale" aria-label="Map zoom" @ref="_zoomOutput">100%</output>
+                            <button class="pt-button small ghost" @onclick="Fit">Fit chapter</button>
+                            <button class="pt-icon-button" aria-label="@(_expanded ? "Restore atlas size" : "Expand atlas")" @onclick="() => _expanded = !_expanded"><MudIcon Icon="@Icons.Material.Outlined.Fullscreen"/></button>
+                        </div>
+                    </div>
+                    <div class="pt-map-viewport" @ref="_viewport" tabindex="0" aria-label="Story chapter map. Drag or use arrow keys to pan. Scroll to zoom.">
+                        <div @ref="_world" style="position:relative;width:100%;height:100%;transform-origin:0 0;">
+                            <svg width="@Number(Width)" height="@Number(Height)" style="position:absolute;inset:0;pointer-events:none" aria-hidden="true">
+                                @for (var i = 1; current.Ordered && i < current.Steps.Count; i++)
+                                {
+                                    var previous = current.Steps[i - 1];
+                                    var next = current.Steps[i];
+                                    @foreach (var from in previous.Tasks.Where(Show))
+                                    {
+                                        @foreach (var to in next.Tasks.Where(Show))
+                                        {
+                                            <path d="@Path(previous, from, next, to)" stroke="var(--pt-line)" stroke-width="2" fill="none"/>
+                                        }
+                                    }
+                                }
+                            </svg>
+                            @foreach (var step in current.Steps)
+                            {
+                                <div class="pt-story-step-label" style="left:@(Number(X(step)))px;top:20px">
+                                    @(current.Ordered ? "Step" : "Quest") @step.Number @if (step.Complete) { <span>✓</span> }
+                                </div>
+                                @foreach (var task in step.Tasks.Where(Show))
+                                {
+                                    <button class="pt-map-node pt-story-node @TrackerView.StatusClass(task.Status) @(_selected?.Id == task.Id ? "selected" : "") @(task.RouteClosed ? "route-closed" : "") @(Matches(task) ? "" : "dim")"
+                                            style="left:@(Number(X(step)))px;top:@(Number(Y(step, task)))px;width:260px;height:134px"
+                                            aria-pressed="@((_selected?.Id == task.Id).ToString().ToLowerInvariant())"
+                                            @onclick="() => Select(task)">
+                                        <span class="pt-map-node-top">
+                                            <span class="pt-map-trader"><AssetIcon Category="traders" Id="@task.TraderId" Alt=""/>@Tracker.GetTraderName(task.TraderId)</span>
+                                            @if (task.DialogueAcceptance) { <MudIcon Icon="@Icons.Material.Outlined.ChatBubbleOutline" title="Accepted through dialogue"/> }
+                                        </span>
+                                        <strong>@task.Name</strong>
+                                        <span class="pt-node-status">@(task.RouteClosed ? "Alternative closed" : !task.Exists ? "Data unavailable" : TrackerView.StatusName(task.Status))</span>
+                                    </button>
+                                }
+                            }
+                        </div>
+                        <div class="pt-minimap" @ref="_minimap" title="Click to navigate the chapter" aria-hidden="true">
+                            @foreach (var step in current.Steps)
+                            {
+                                @foreach (var task in step.Tasks.Where(Show))
+                                {
+                                    <span class="pt-minimap-dot" style="left:@(Number(X(step) / Width * 100))%;top:@(Number(Y(step, task) / Height * 100))%;background:@(step.Complete ? "#82c9a0" : "#c7aa7b")"></span>
+                                }
+                            }
+                            <div class="pt-minimap-indicator" @ref="_indicator"></div>
+                        </div>
+                    </div>
+                    <div class="pt-map-legend"><span>Choose a task for objectives and access requirements · Drag / arrow keys to pan · Scroll to zoom</span></div>
+                </div>
+                @if (_selected is { } selected)
+                {
+                    <aside class="pt-inspector">
+                        <div class="pt-inspector-head"><span>Story step</span><button class="pt-icon-button" aria-label="Close task details" @onclick="() => _selected = null"><MudIcon Icon="@Icons.Material.Outlined.Close"/></button></div>
+                        <div class="pt-story-detail-scroll">
+                            @if (selected.RouteClosed)
+                            {
+                                <p class="pt-story-notice">This alternative is closed by story progression. It is not an outstanding task on your chosen path.</p>
+                            }
+                            @if (!selected.Exists)
+                            {
+                                <p class="pt-story-notice">This step is absent or withheld in the server data. It cannot be counted as a playable objective.</p>
+                            }
+                            else
+                            {
+                                @if (selected.BriefingRead)
+                                {
+                                    <p class="pt-story-notice">Briefing read</p>
+                                }
+                                @if (_showHelpers && selected.Hidden)
+                                {
+                                    <p class="pt-story-notice">The game tracks this step internally.</p>
+                                }
+                                <AccessRequirements Requirements="selected.Requirements"/>
+                                <QuestInspector Detail="@Tracker.GetQuestDetail(selected.Id)" QuestStatus="selected.Status" Conditions="@Conditions(selected.Id)" OnNavigate="NavigateTask"/>
+                            }
+                            @if (_showHelpers && current.Notes.Count > 0)
+                            {
+                                <details class="pt-story-notes">
+                                    <summary>Chapter notes · @current.Notes.Count(note => note.Read) read</summary>
+                                    @foreach (var note in current.Notes)
+                                    {
+                                        <p>@note.Name <small>@(note.Read ? "Read" : note.Found ? "Found" : "Not found")</small></p>
+                                    }
+                                </details>
+                            }
+                        </div>
+                    </aside>
+                }
+            </div>
+        }
+        else
+        {
+            <EmptyState Title="No story chapters available" Description="This server has not supplied a chapter catalog."/>
+        }
+    </section>
+}
+
+@code
+{
+    [SupplyParameterFromQuery(Name = "chapter")]
+    public string? ChapterQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "quest")]
+    public string? QuestQuery { get; set; }
+
+    private string _profile = "";
+    private string? _lastChapterQuery;
+    private string? _lastQuestQuery;
+    private string _chapterId = "";
+    private string _search = "";
+    private bool _showClosed = true;
+    private bool _showHelpers;
+    private bool _expanded;
+    private bool _centerPending = true;
+    private bool _disposed;
+    private StoryTaskProgress? _selected;
+    private IJSObjectReference? _module;
+    private ElementReference _viewport;
+    private ElementReference _world;
+    private ElementReference _zoomOutput;
+    private ElementReference _minimap;
+    private ElementReference _indicator;
+    private IReadOnlyList<StoryChapterProgress> Chapters => Data.ProfileStoryChapters.GetValueOrDefault(ProfileId) ?? [];
+    private StoryChapterProgress? Chapter => Chapters.FirstOrDefault(chapter => chapter.Id == _chapterId);
+    private double Width => Math.Max(600, (Chapter?.Steps.Count ?? 1) * 320 + 80);
+    private double Height => Math.Max(400, (Chapter?.Steps.Select(step => step.Tasks.Count).DefaultIfEmpty(1).Max() ?? 1) * 164 + 100);
+
+    protected override void OnParametersSet()
+    {
+        if (_profile != ProfileId)
+        {
+            _profile = ProfileId;
+            _selected = null;
+            _chapterId = "";
+            _lastChapterQuery = null;
+            _lastQuestQuery = null;
+            _search = "";
+            _centerPending = true;
+        }
+        if (_lastChapterQuery != ChapterQuery || _lastQuestQuery != QuestQuery)
+        {
+            _lastChapterQuery = ChapterQuery;
+            _lastQuestQuery = QuestQuery;
+            var requested = Chapters.FirstOrDefault(chapter => chapter.Id == ChapterQuery || chapter.Steps.Any(step => step.Tasks.Any(task => task.Id == QuestQuery)));
+            if (requested is not null)
+            {
+                _chapterId = requested.Id;
+                _selected = requested.Steps.SelectMany(step => step.Tasks).FirstOrDefault(task => task.Id == QuestQuery);
+                _centerPending = true;
+            }
+        }
+        if (Chapter is null)
+        {
+            _chapterId = Chapters.FirstOrDefault(chapter => TrackerView.IsActive(chapter.Status))?.Id ?? Chapters.FirstOrDefault()?.Id ?? "";
+        }
+        _selected = Chapter?.Steps.SelectMany(step => step.Tasks).FirstOrDefault(task => task.Id == _selected?.Id);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        try
+        {
+            if (Chapter is null || Data.ProfileStoryLocked.GetValueOrDefault(ProfileId))
+            {
+                if (_module is not null)
+                {
+                    await _module.InvokeVoidAsync("disposePanZoom", _viewport);
+                    await _module.DisposeAsync();
+                    _module = null;
+                }
+                return;
+            }
+            if (_module is null)
+            {
+                _module = await Js.InvokeAsync<IJSObjectReference>("import", "/acidphantasm-progressiontracker/js/questmap.js?v=5");
+                await _module.InvokeVoidAsync("initPanZoom", _viewport, _world, .08, 2.5, _minimap, _indicator, Width, Height, Layout.DisableAnimations, _zoomOutput);
+            }
+            await _module.InvokeVoidAsync("updateWorldBounds", _viewport, Width, Height);
+            await _module.InvokeVoidAsync("setReducedMotion", _viewport, Layout.DisableAnimations);
+            if (_centerPending)
+            {
+                await FocusCurrent();
+                _centerPending = false;
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException) when (_disposed)
+        {
+        }
+    }
+
+    private void ChapterChanged(ChangeEventArgs args)
+    {
+        _chapterId = args.Value?.ToString() ?? "";
+        _selected = null;
+        _search = "";
+        _centerPending = true;
+    }
+
+    private void FindMatch()
+    {
+        if (string.IsNullOrWhiteSpace(_search))
+        {
+            return;
+        }
+        var match = Chapter?.Steps.SelectMany(step => step.Tasks).FirstOrDefault(task => Matches(task) && Show(task));
+        if (match is not null)
+        {
+            _selected = match;
+            _centerPending = true;
+        }
+    }
+
+    private bool Show(StoryTaskProgress task) => _showClosed || !task.RouteClosed;
+    private bool Matches(StoryTaskProgress task) => string.IsNullOrWhiteSpace(_search) || task.Name.Contains(_search, StringComparison.OrdinalIgnoreCase);
+    private static double X(StoryStepProgress step) => 40 + (step.Number - 1) * 320;
+    private static double Y(StoryStepProgress step, StoryTaskProgress task) => 60 + step.Tasks.IndexOf(task) * 164;
+    private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    private static string Path(StoryStepProgress fromStep, StoryTaskProgress from, StoryStepProgress toStep, StoryTaskProgress to)
+    {
+        var x = X(fromStep) + 260;
+        var y = Y(fromStep, from) + 67;
+        var nextX = X(toStep);
+        var nextY = Y(toStep, to) + 67;
+        return $"M {Number(x)} {Number(y)} C {Number(x + 30)} {Number(y)}, {Number(nextX - 30)} {Number(nextY)}, {Number(nextX)} {Number(nextY)}";
+    }
+
+    private void Select(StoryTaskProgress task)
+    {
+        _selected = task;
+    }
+
+    private Task NavigateTask(string id)
+    {
+        var chapter = Chapters.FirstOrDefault(item => item.Steps.Any(step => step.Tasks.Any(task => task.Id == id)));
+        if (chapter is null)
+        {
+            Navigation.NavigateTo(Layout.QuestLink(id));
+        }
+        else
+        {
+            _chapterId = chapter.Id;
+            _selected = chapter.Steps.SelectMany(step => step.Tasks).First(task => task.Id == id);
+            _centerPending = true;
+        }
+        return Task.CompletedTask;
+    }
+
+    private void CenterActive() => _centerPending = true;
+    private async Task FocusCurrent()
+    {
+        if (_module is null || Chapter is null)
+        {
+            return;
+        }
+        var step = Chapter.Steps.FirstOrDefault(item => item.Tasks.Any(task => task.Id == _selected?.Id))
+            ?? Chapter.Steps.FirstOrDefault(item => !item.Complete && item.Tasks.Any(task => task.Exists && !task.RouteClosed))
+            ?? Chapter.Steps.FirstOrDefault();
+        if (step is not null)
+        {
+            await _module.InvokeVoidAsync("focusOnPoint", _viewport, _world, X(step) + 130, 180, 1);
+        }
+    }
+
+    private async Task Zoom(double factor)
+    {
+        if (_module is not null)
+        {
+            await _module.InvokeVoidAsync("zoomBy", _viewport, factor);
+        }
+    }
+
+    private async Task Fit()
+    {
+        if (_module is not null)
+        {
+            await _module.InvokeVoidAsync("fitView", _viewport, 32, .08);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_module is null)
+        {
+            return;
+        }
+        try
+        {
+            await _module.InvokeVoidAsync("disposePanZoom", _viewport);
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

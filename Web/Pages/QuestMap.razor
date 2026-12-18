@@ -418,7 +418,7 @@ else
                     @if (_detail is not null)
                     {
                         <QuestInspector
-                            Detail="_detail"
+                            Detail="_detail" Requirements="@(Data.ProfileQuestAccess.GetValueOrDefault(ProfileId)?.GetValueOrDefault(_detail.QuestId)?.Requirements ?? [])"
                             QuestStatus="@Status(_detail.QuestId)"
                             Conditions="@Conditions(_detail.QuestId)"
                             OnNavigate="NavigateQuest"/>
@@ -537,6 +537,7 @@ else
         get
         {
             return Tracker.QuestGraph.Values
+                .Where(q => Data.ProfileQuestAccess.GetValueOrDefault(ProfileId)?.GetValueOrDefault(q.QuestId)?.Visible != false)
                 .Where(q => q.QuestName.Contains(_search, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(q => q.QuestName.StartsWith(_search, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                 .ThenBy(q => q.QuestName, StringComparer.OrdinalIgnoreCase)
@@ -594,10 +595,10 @@ else
         _hiddenHistory = 0;
         if (_scope == "branch" && _selectedId is not null)
         {
-            var full = QuestMapLayout.Branch(Tracker.QuestGraph, _selectedId, QuestStatuses);
+            var full = QuestMapLayout.Branch(Tracker.QuestGraph, _selectedId, QuestStatuses, nativeStatuses: Data.ProfileNativeQuestStatus.GetValueOrDefault(ProfileId));
             next = _fullHistory
                 ? full
-                : QuestMapLayout.Branch(Tracker.QuestGraph, _selectedId, QuestStatuses, 6, 24);
+                : QuestMapLayout.Branch(Tracker.QuestGraph, _selectedId, QuestStatuses, 6, 24, Data.ProfileNativeQuestStatus.GetValueOrDefault(ProfileId));
             _hiddenHistory = full.Count - next.Count;
             next.IntersectWith(matching);
         }
@@ -609,6 +610,8 @@ else
         {
             next = QuestMapLayout.Visible(Tracker.QuestGraph, QuestStatuses, _scope == "current", _trader, _kappaOnly, _status, null);
         }
+
+        next.RemoveWhere(id => Data.ProfileQuestAccess.GetValueOrDefault(ProfileId)?.GetValueOrDefault(id)?.Visible == false);
 
         if (!_visible.SetEquals(next) || _layoutScope != _scope)
         {
@@ -835,7 +838,7 @@ else
         {
             if (!_initialized)
             {
-                _module = await Js.InvokeAsync<IJSObjectReference>("import", "/acidphantasm-progressiontracker/js/questmap.js?v=4");
+                _module = await Js.InvokeAsync<IJSObjectReference>("import", "/acidphantasm-progressiontracker/js/questmap.js?v=5");
                 await _module.InvokeVoidAsync(
                     "initPanZoom",
                     _viewport,
